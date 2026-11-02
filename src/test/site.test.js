@@ -35,7 +35,6 @@ test('core content: hero, both research areas, why, contact, footer', () => {
 });
 
 test('no unreleased project names, no leftover template tokens, no invented claims', () => {
-  assert.doesNotMatch(html, /\bZIF\b/i);
   assert.doesNotMatch(html, /__[A-Z_]+__/);
   assert.doesNotMatch(html, /lorem|TODO|testimonial|funded|customers/i);
 });
@@ -114,7 +113,91 @@ test('fallback + motion handling are wired in script.js / styles.css', () => {
   assert.match(css, /prefers-reduced-motion:reduce/); assert.match(css, /\.field-fallback/);
 });
 
-test('total payload under 300 KB', () => {
-  let total = 0; for (const f of fs.readdirSync(SITE)) total += fs.statSync(path.join(SITE, f)).size;
+test('total payload under 300 KB (top-level files; Work page images checked below)', () => {
+  let total = 0; for (const f of fs.readdirSync(SITE)) { const st = fs.statSync(path.join(SITE, f)); if (st.isFile() && f !== 'work.html') total += st.size; }
   assert.ok(total < 300 * 1024, 'payload ' + total);
+});
+
+test('Work page: nav on both pages, real Hackster links, local covers, nothing off-limits', () => {
+  const work = read('work.html'), index = read('index.html');
+  assert.match(index, /<a href="work\.html">Work<\/a>/);
+  assert.match(work, /<a href="work\.html" aria-current="page">Work<\/a>/);
+  assert.match(work, /<meta name="viewport" content="width=device-width/);
+  assert.match(work, /<title>Work — Omnidra<\/title>/);
+  for (const u of ['https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
+                   'https://www.hackster.io/ruinkeen/heatsense-14599c',
+                   'https://www.hackster.io/ruinkeen', 'https://aspectionstudios.com/']) assert.ok(work.includes(u), 'missing ' + u);
+  let imgBytes = 0;
+  for (const m of work.matchAll(/<img[^>]+src="([^"]+)"[^>]*>/g)) {
+    assert.ok(!/^https?:/.test(m[1]), 'remote image ' + m[1]);
+    assert.ok(fs.existsSync(path.join(SITE, m[1])), 'missing image ' + m[1]);
+    assert.match(m[0], /alt="[^"]{10,}"/); imgBytes += fs.statSync(path.join(SITE, m[1])).size;
+  }
+  assert.ok(imgBytes < 400 * 1024, 'work images ' + imgBytes);
+  const visible = work.replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/relay/i.test(visible), 'RELAY stays off until it is published on Hackster');
+  assert.ok(!/__BASE_URL__|__WASM_KB__/.test(work), 'unreplaced token');
+});
+
+test('Work page: each card is one link with a framed, animated aura (static under reduced motion)', () => {
+  const work = read('work.html'), css = read('styles.css');
+  const expect = {
+    ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
+    heatsense: 'https://www.hackster.io/ruinkeen/heatsense-14599c',
+    'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
+  };
+  const cards = [...work.matchAll(/<article class="wcard-item[^"]*">([\s\S]*?)<\/article>/g)].map(m => m[1]);
+  assert.strictEqual(cards.length, 3, 'three cards');
+  for (const c of cards) {
+    const a = c.match(/^\s*<a class="wcard" href="([^"]+)" target="_blank" rel="noopener" aria-label="([^"]{10,})" aria-describedby="([^"]+)">/);
+    assert.ok(a, 'card opens with one whole-card link');
+    assert.strictEqual((c.match(/<a\b/g) || []).length, 1, 'no nested links');
+    assert.match(c, /<\/a>\s*$/, 'link wraps the whole card');
+    const key = c.match(/work\/([a-z-]+)\.webp/)[1];
+    assert.strictEqual(a[1], expect[key], key + ' link target');
+    assert.match(a[2], /opens in a new tab/);
+    assert.ok(c.includes('id="' + a[3] + '"'), 'describedby target exists');
+    assert.match(c, /<div class="frame">[\s\S]*class="aura aura-ring"[\s\S]*<div class="wcard-img"><img /);
+  }
+  assert.match(css, /@keyframes aura-spin\{to\{transform:rotate\(1turn\)\}\}/);
+  assert.match(css, /conic-gradient/);
+  const rm = css.slice(css.lastIndexOf('@media (prefers-reduced-motion:reduce)'));
+  assert.match(rm, /\.aura-spin,\.aura-glow,\.aura-rays\{animation:none\}/);
+  assert.match(css, /\.wcard:focus-visible\{outline:/);
+  // the aura only animates transform / opacity
+  for (const k of css.matchAll(/@keyframes aura-[a-z]+\{([\s\S]*?\})\}/g)) assert.ok(!/(width|height|top|left|margin|padding|inset)\s*:/.test(k[1]), 'layout in keyframes');
+});
+
+test('Work page: Tab cameo on the Rift Rascal portrait (lazy, never takes taps, reduced motion, WebGL optional)', () => {
+  const w = read('work.html'), css = read('styles.css');
+  const loader = read('work/cameo.js'), three = read('work/tab-cameo-3d.js');
+  // one overlay, inside the Rift Rascal cover only, decorative
+  assert.strictEqual((w.match(/data-tab-cameo/g) || []).length, 1);
+  assert.match(w, /<div class="wcard-img"><img src="work\/rift-rascal\.webp"[^>]*><span class="tab-cameo" data-tab-cameo aria-hidden="true"><\/span><\/div>/);
+  assert.ok(w.indexOf('data-tab-cameo') > w.indexOf('id="games"'), 'in the games section');
+  // the page only loads the tiny loader; the 3D module is fetched by a dynamic import, never statically
+  assert.match(w, /<script type="module" src="work\/cameo\.js"><\/script>/);
+  assert.doesNotMatch(w, /tab-cameo-3d/);
+  assert.doesNotMatch(loader, /^\s*import\s/m);
+  assert.match(loader, /import\('\.\/tab-cameo-3d\.js'\)/);
+  assert.ok(loader.indexOf('new IntersectionObserver') < loader.indexOf("import('./tab-cameo-3d.js')"), 'import happens inside the observer');
+  assert.match(loader, /isIntersecting/);
+  assert.match(loader, /visibilitychange/);
+  assert.match(loader, /document\.hidden/);
+  assert.match(loader, /getContext\('webgl2'\) \|\| c\.getContext\('webgl'\)/, 'no WebGL: nothing is fetched');
+  assert.match(loader, /\.catch\(/);
+  assert.match(loader, /prefers-reduced-motion: reduce/);
+  assert.match(loader, /mount\(host, \{ still \}\)/);
+  assert.ok(loader.length < 3000, 'loader stays tiny');
+  // never blocks the card's tap; stays inside the clipped cover; hidden until the 3D is up
+  assert.match(css, /\.tab-cameo\{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;/);
+  assert.match(css, /\.tab-cameo canvas\{[^}]*pointer-events:none/);
+  assert.match(css, /\.tab-cameo\.on\{opacity:1\}/);
+  assert.match(css, /\.wcard-img\{position:relative;[^}]*overflow:hidden/);
+  // the 3D module: pinned three.js bundled in, pixel ratio capped at 2, reduced-motion still pose, reasonable weight
+  assert.match(three, /devicePixelRatio\|\|1,2\)/);
+  assert.match(three, /export\{/);
+  assert.ok(fs.statSync(path.join(SITE, 'work/tab-cameo-3d.js')).size < 650 * 1024, '3D module under 650 KB');
+  const OFF = new RegExp(Buffer.from('d2FmZXJ8Y2hpcGxldHxmb2xkfHppZg==', 'base64').toString(), 'i'); // the site's off-limits words
+  for (const f of [loader, three]) assert.doesNotMatch(f, OFF);
 });

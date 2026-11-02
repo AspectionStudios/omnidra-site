@@ -140,3 +140,81 @@ section.xf{padding-top:0;margin-top:clamp(72px,11vw,128px)}
   #field{transition:none}
   .xs-hint{animation:none}
 }
+
+/* ---- Work page ---- */
+.hero-sub{min-height:0}
+.hero-sub .hero-copy{margin-top:0;padding-top:clamp(56px,9vw,104px);padding-bottom:clamp(8px,2vw,24px)}
+.hero-sub .field-fallback{inset:-40% -20% -10%}
+.hero-sub .veil{background:linear-gradient(180deg,rgba(6,7,10,.4) 0%,rgba(6,7,10,0) 35%,rgba(6,7,10,.7) 80%,var(--bg) 100%)}
+.h1-sub{font-size:clamp(56px,11vw,112px)}
+.nav-links a[aria-current="page"]{color:var(--text);box-shadow:inset 0 -1px 0 var(--accent)}
+.page-work main section.work:first-child{padding-top:clamp(48px,7vw,80px)}
+.work-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.work-head .label{margin:0}
+.work-more{font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--muted);text-decoration:none;border-bottom:1px solid rgba(143,216,255,.3);padding-bottom:2px}
+.work-more:hover{color:var(--accent);border-color:var(--accent)}
+.work-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.work-grid>.wcard-item:last-child:nth-child(odd){grid-column:1/-1}
+/* Framed portraits: each card is one link; the cover sits in a frame traced by a purple aura.
+   Motion is transform/opacity only (compositor-friendly); reduced motion gets a static glow. */
+.wcard-item{--aura-a:#6d28d9;--aura-b:#a855f7;--aura-c:#e879f9;--aura-d:#f5d0fe;min-width:0}
+.wcard{position:relative;display:flex;flex-direction:column;height:100%;padding:16px;border:1px solid var(--line);border-radius:20px;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(124,58,237,.10),rgba(124,58,237,0) 60%),linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0));
+  color:inherit;text-decoration:none;transition:border-color .25s,background-color .25s;-webkit-tap-highlight-color:transparent}
+.wcard:hover{border-color:rgba(192,132,252,.32)}
+.wcard:focus-visible{outline:2px solid var(--aura-c);outline-offset:4px;border-radius:20px;border-color:rgba(232,121,249,.5)}
+.frame{position:relative;isolation:isolate;padding:4px;border-radius:14px;background:#120a1f}
+.aura{position:absolute;border-radius:inherit;overflow:hidden;pointer-events:none}
+.aura-ring{inset:0;z-index:0}
+.aura-glow{inset:-22px;z-index:-1;border-radius:34px;filter:blur(18px);opacity:.72;animation:aura-flicker 1.25s steps(1,end) infinite;transition:opacity .3s,transform .3s}
+.aura-spin{position:absolute;left:50%;top:50%;width:170%;aspect-ratio:1;margin:-85% 0 0 -85%;will-change:transform;
+  background:conic-gradient(from 0deg,
+    rgba(109,40,217,0) 0deg,var(--aura-a) 28deg,var(--aura-b) 52deg,var(--aura-c) 70deg,var(--aura-d) 78deg,var(--aura-c) 86deg,rgba(168,85,247,.55) 110deg,rgba(109,40,217,0) 150deg,
+    rgba(109,40,217,0) 180deg,var(--aura-a) 208deg,var(--aura-b) 232deg,var(--aura-c) 250deg,var(--aura-d) 258deg,var(--aura-c) 266deg,rgba(168,85,247,.55) 290deg,rgba(109,40,217,0) 330deg);
+  animation:aura-spin 5s linear infinite}
+.aura-flame{inset:-11px;z-index:-1;border-radius:22px;filter:blur(3px);opacity:.85}
+.aura-mask{background:none;-webkit-mask-image:conic-gradient(from 0deg,transparent 10deg,#000 45deg,#000 100deg,transparent 150deg,transparent 190deg,#000 225deg,#000 280deg,transparent 330deg);mask-image:conic-gradient(from 0deg,transparent 10deg,#000 45deg,#000 100deg,transparent 150deg,transparent 190deg,#000 225deg,#000 280deg,transparent 330deg)}
+.aura-rays{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0deg,transparent 4.8deg,rgba(168,85,247,.8) 6.0deg,transparent 7.3deg,transparent 12.1deg,rgba(232,121,249,.9) 13.7deg,transparent 15.3deg,transparent 18.7deg,rgba(217,70,239,.85) 20.0deg,transparent 21.2deg,transparent 27.6deg,rgba(192,132,252,.85) 28.3deg,transparent 29.1deg,transparent 32.3deg,rgba(245,208,254,.95) 33.5deg,transparent 34.8deg,transparent 40.2deg,rgba(168,85,247,.8) 41.3deg,transparent 42.4deg,transparent 48.2deg,rgba(232,121,249,.9) 49.5deg,transparent 50.8deg,transparent 56.5deg,rgba(245,208,254,.95) 58.0deg,transparent 59.6deg,transparent 62.4deg,rgba(232,121,249,.9) 63.3deg,transparent 64.1deg,transparent 69.6deg,rgba(192,132,252,.85) 71.1deg,transparent 72.7deg,transparent 77.4deg,rgba(217,70,239,.85) 79.0deg,transparent 80.6deg,transparent 84.3deg,rgba(245,208,254,.95) 85.2deg,transparent 86.2deg,transparent 92.0deg,rgba(192,132,252,.85) 93.1deg,transparent 94.3deg,transparent 98.8deg,rgba(245,208,254,.95) 100.1deg,transparent 101.3deg,transparent 107.4deg,rgba(232,121,249,.9) 108.4deg,transparent 109.3deg,transparent 114.4deg,rgba(217,70,239,.85) 115.0deg,transparent 115.7deg,transparent 122.0deg,rgba(192,132,252,.85) 123.1deg,transparent 124.2deg,transparent 128.6deg,rgba(245,208,254,.95) 130.3deg,transparent 132.1deg,transparent 135.7deg,rgba(245,208,254,.95) 137.4deg,transparent 139.1deg,transparent 143.9deg,rgba(168,85,247,.8) 145.7deg,transparent 147.5deg,transparent 152.1deg,rgba(232,121,249,.9) 153.4deg,transparent 154.6deg,transparent 161.0deg,rgba(245,208,254,.95) 162.0deg,transparent 162.9deg,transparent 166.9deg,rgba(168,85,247,.8) 167.6deg,transparent 168.2deg,transparent 174.5deg,rgba(232,121,249,.9) 175.2deg,transparent 175.9deg,transparent 182.0deg,rgba(168,85,247,.8) 182.6deg,transparent 183.2deg,transparent 189.7deg,rgba(217,70,239,.85) 190.5deg,transparent 191.3deg,transparent 194.8deg,rgba(232,121,249,.9) 196.0deg,transparent 197.2deg,transparent 201.8deg,rgba(168,85,247,.8) 202.8deg,transparent 203.9deg,transparent 208.5deg,rgba(192,132,252,.85) 209.4deg,transparent 210.2deg,transparent 217.0deg,rgba(217,70,239,.85) 218.8deg,transparent 220.6deg,transparent 224.6deg,rgba(232,121,249,.9) 226.3deg,transparent 227.9deg,transparent 231.4deg,rgba(217,70,239,.85) 233.2deg,transparent 234.9deg,transparent 240.7deg,rgba(232,121,249,.9) 241.4deg,transparent 242.1deg,transparent 245.7deg,rgba(217,70,239,.85) 246.6deg,transparent 247.5deg,transparent 251.6deg,rgba(245,208,254,.95) 252.6deg,transparent 253.5deg,transparent 256.4deg,rgba(232,121,249,.9) 257.3deg,transparent 258.1deg,transparent 260.7deg,rgba(217,70,239,.85) 261.7deg,transparent 262.8deg,transparent 267.5deg,rgba(168,85,247,.8) 269.3deg,transparent 271.0deg,transparent 277.7deg,rgba(168,85,247,.8) 278.5deg,transparent 279.2deg,transparent 282.6deg,rgba(232,121,249,.9) 283.4deg,transparent 284.2deg,transparent 290.8deg,rgba(232,121,249,.9) 291.7deg,transparent 292.6deg,transparent 295.9deg,rgba(217,70,239,.85) 297.2deg,transparent 298.6deg,transparent 302.1deg,rgba(168,85,247,.8) 303.8deg,transparent 305.6deg,transparent 311.1deg,rgba(245,208,254,.95) 312.2deg,transparent 313.3deg,transparent 316.3deg,rgba(192,132,252,.85) 317.6deg,transparent 318.8deg,transparent 322.5deg,rgba(192,132,252,.85) 323.9deg,transparent 325.4deg,transparent 330.0deg,rgba(168,85,247,.8) 331.6deg,transparent 333.3deg,transparent 337.3deg,rgba(245,208,254,.95) 338.1deg,transparent 338.9deg,transparent 342.1deg,rgba(217,70,239,.85) 343.2deg,transparent 344.4deg,transparent 350.0deg,rgba(232,121,249,.9) 350.9deg,transparent 351.8deg,transparent 360deg);animation:aura-spin 2.5s linear infinite reverse;will-change:transform}
+.aura-spin-b{opacity:.65;mix-blend-mode:screen;animation-duration:2.5s;animation-direction:reverse;
+  background:conic-gradient(from 40deg,rgba(76,29,149,.0) 0deg,rgba(124,58,237,.9) 20deg,rgba(217,70,239,.85) 34deg,rgba(76,29,149,0) 60deg,
+    rgba(76,29,149,0) 120deg,rgba(139,92,246,.8) 140deg,rgba(76,29,149,0) 168deg,
+    rgba(76,29,149,0) 220deg,rgba(192,38,211,.85) 238deg,rgba(76,29,149,0) 262deg,rgba(76,29,149,0) 300deg,rgba(124,58,237,.7) 322deg,rgba(76,29,149,0) 350deg)}
+.aura-ring::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(245,208,254,.10),0 0 0 1px rgba(124,58,237,.25)}
+.wcard-img{position:relative;z-index:1;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:var(--bg2);box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 24px rgba(0,0,0,.35)}
+.wcard-img img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.wcard:hover .wcard-img img,.wcard:focus-visible .wcard-img img{transform:scale(1.03)}
+.frame::before{content:"";position:absolute;inset:-1px;z-index:-2;border-radius:16px;box-shadow:0 0 34px 6px rgba(168,85,247,.5),0 0 70px 14px rgba(124,58,237,.28);opacity:0;transition:opacity .3s;pointer-events:none}
+.wcard:hover .frame::before,.wcard:focus-visible .frame::before{opacity:1}
+.wcard:hover .aura-glow,.wcard:focus-visible .aura-glow{transform:scale(1.05)}
+.wcard:hover .aura-ring,.wcard:focus-visible .aura-ring{filter:brightness(1.25) saturate(1.15)}
+.wcard-body{padding:22px 10px 6px;display:flex;flex-direction:column;flex:1}
+.wcard .num{color:#c4a5ff;margin-bottom:12px;font-size:12px}
+.wcard h3{font-size:clamp(21px,2vw,25px);margin:0 0 10px}
+.wcard p{color:var(--muted);margin:0 0 18px}
+.wcard p.wcard-cta{margin:auto 0 0;font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--text);transition:color .2s}
+.wcard:hover .wcard-cta,.wcard:focus-visible .wcard-cta{color:var(--aura-c)}
+.wcard-wide .wcard{flex-direction:row;align-items:center;gap:8px}
+.wcard-wide .frame{flex:0 0 58%}
+.wcard-wide .wcard-img{aspect-ratio:16/9}
+.wcard-wide .wcard-body{justify-content:center;padding:18px 26px}
+.work-grid>.wcard-item:nth-child(2) .aura-spin{animation-delay:-1.9s}
+.work-grid>.wcard-item:nth-child(2) .aura-glow{animation-delay:-.5s}
+.wcard-wide .aura-spin{animation-delay:-3.4s}
+.wcard-wide .aura-glow{animation-delay:-.9s}
+@keyframes aura-spin{to{transform:rotate(1turn)}}
+@keyframes aura-flicker{0%{opacity:.72}9%{opacity:.58}17%{opacity:.8}26%{opacity:.64}38%{opacity:.86}47%{opacity:.6}58%{opacity:.76}69%{opacity:.55}78%{opacity:.82}89%{opacity:.66}}
+.foot-link{color:inherit;text-decoration:none}
+.foot-link:hover{color:var(--text)}
+@media (max-width:760px){
+  .work-grid{grid-template-columns:1fr}
+  .wcard{padding:12px}
+  .wcard-body{padding:18px 8px 6px}
+  .wcard-wide .wcard{flex-direction:column;align-items:stretch;gap:0}
+  .wcard-wide .frame{flex:none}
+  .wcard-wide .wcard-body{padding:18px 8px 6px}
+}
+@media (prefers-reduced-motion:reduce){.wcard-img img,.wcard,.aura-glow{transition:none}.aura-spin,.aura-glow,.aura-rays{animation:none}.aura-spin{transform:rotate(30deg)}.aura-glow{opacity:.75}.wcard:hover .wcard-img img,.wcard:focus-visible .wcard-img img{transform:none}.wcard:hover .aura-glow,.wcard:focus-visible .aura-glow{transform:none}.frame::before{transition:none}.tab-cameo{transition:none}}
+/* Tab cameo on the Rift Rascal portrait (web/work/cameo.js): a transparent WebGL layer inside the cover, never takes taps. */
+.tab-cameo{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .6s}
+.tab-cameo.on{opacity:1}
+.tab-cameo canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}

@@ -1,0 +1,6 @@
+{
+  "name": "omnidra-tab-cameo",
+  "private": true,
+  "description": "Builds web/work/tab-cameo-3d.js (Tab from Rift Rascal walking past the Rift Rascal card). Run ./build-cameo.sh",
+  "devDependencies": { "three": "0.186.1", "esbuild": "0.28.2" }
+}
