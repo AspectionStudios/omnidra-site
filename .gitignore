@@ -1,0 +1,20 @@
+# Build output (src/build.sh writes dist/ and build/)
+src/dist/
+src/build/
+
+# Dependencies (build-time only; the cameo bundle is committed)
+**/node_modules/
+
+# Local tool caches and backups
+.cache/
+omnidra-site-backup*.tar.gz
+omnidra-site-backup*.tar.gz.sha256
+
+# OS / editor noise
+.DS_Store
+*.swp
+*.log
+
+# NOTE: .github/workflows/ is deliberately NOT ignored. The security
+# pipeline is version-controlled like everything else; ignoring it would
+# hide future edits to the scanners from review.
