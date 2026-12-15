@@ -76,13 +76,17 @@ GitHub (org/repo settings):
 
 IONOS (DNS + mail for omnidraglobal.com; observed 2026-12-15):
 - [ ] DNSSEC: currently **off** (no DS record). Turn it on in IONOS.
-- [ ] CAA record: currently **none**. Add `0 issue "letsencrypt.org"` (the
-      CA GitHub Pages actually uses for this domain) so no other CA can
-      issue for it. Also `0 iodef "mailto:ruinkeen@omnidraglobal.com"`.
-- [ ] DMARC: currently `p=none` (monitor only). Move to `p=reject` once
-      IONOS mail alignment is confirmed.
-- [ ] SPF: currently `~all` (softfail). Tighten to `-all` if IONOS is the
-      only sender.
+- [x] CAA records (2026-12-15): `0 issue "letsencrypt.org"`,
+      `0 issuewild ";"` (no wildcard issuance), and
+      `0 iodef "mailto:ruinkeen@omnidraglobal.com"`.
+- [x] DMARC (2026-12-15): `p=quarantine; pct=100` with aggregate reports
+      to ruinkeen@omnidraglobal.com. Move to `p=reject` once the reports
+      confirm IONOS mail alignment. DKIM was already active
+      (`s1-ionos` / `s2-ionos` selectors).
+- [x] SPF (2026-12-15): `v=spf1 include:_spf-us.ionos.com -all`.
+- [x] TLS-RPT (2026-12-15): `_smtp._tls` reports to
+      ruinkeen@omnidraglobal.com. MTA-STS still pending a host for the
+      policy file at mta-sts.omnidraglobal.com.
 - [ ] Registrar transfer lock on; 2FA on the IONOS account; SFTP/SSH on any
       unused IONOS webspace disabled or key-only with a unique password.
 
