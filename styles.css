@@ -32,6 +32,7 @@ a{color:inherit}
 .nav{display:flex;align-items:center;justify-content:space-between;padding-top:max(22px,env(safe-area-inset-top));padding-bottom:12px}
 .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:600;letter-spacing:.02em}
 .mark{width:28px;height:28px;color:var(--text)}
+.mark-lg{width:34px;height:34px}
 .nav-links{display:flex;gap:26px;font-size:14px;font-family:var(--mono);letter-spacing:.04em}
 .nav-links a{color:var(--muted);text-decoration:none;padding:6px 0}
 .nav-links a:hover{color:var(--text)}

@@ -4,7 +4,7 @@
 #   BASE_URL=https://x.y ./build.sh out_dir   -> same site, absolute URLs on another host
 set -euo pipefail
 cd "$(dirname "$0")"
-ZIG="${ZIG:-/home/user/tab/work/zig/zig}"
+ZIG="${ZIG:-zig}" # from PATH; override with ZIG=/path/to/zig ./build.sh
 BASE_URL="${BASE_URL:-https://omnidraglobal.com}"
 OUT="${1:-dist}"
 mkdir -p build "$OUT"
@@ -20,5 +20,6 @@ sed -e "s#__BASE_URL__#${BASE_URL}#g" -e "s#__WASM_KB__#${WASM_KB}#g" web/index.
 sed -e "s#__BASE_URL__#${BASE_URL}#g" web/work.html > "$OUT/work.html"
 mkdir -p "$OUT/work" && cp web/work/*.webp web/work/*.js "$OUT/work/"
 for f in robots.txt sitemap.xml; do sed -e "s#__BASE_URL__#${BASE_URL}#g" "web/$f" > "$OUT/$f"; done
+mkdir -p "$OUT/.well-known" && cp web/.well-known/security.txt "$OUT/.well-known/security.txt"
 echo "omnidraglobal.com" > "$OUT/CNAME"
 echo "built $OUT (hero.wasm ${WASM_BYTES} B, base ${BASE_URL})"

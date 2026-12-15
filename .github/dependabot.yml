@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # Build-time dependencies only (three.js + esbuild bundle the cameo).
+  # A 7-day cooldown means a freshly published (possibly compromised)
+  # release is never proposed the day it lands.
+  - package-ecosystem: npm
+    directory: /src/cameo
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+  # Keeps the SHA-pinned workflow actions current, as reviewable PRs.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
