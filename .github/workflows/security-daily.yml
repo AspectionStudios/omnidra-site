@@ -1,0 +1,170 @@
+name: Security
+
+# Zero-trust pipeline for a static site: verify everything, trust no cache,
+# no stored credentials, least-privilege token, actions pinned by commit SHA
+# (Dependabot proposes updates; a human merges them).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 7 * * *" # daily 07:17 UTC: malware, live integrity, SSL, blacklist, backup
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-and-audit:
+    name: Site tests + dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          # no dependency cache: nothing restored from a previous run is trusted
+      - name: Site + security-policy tests (against the served files only)
+        run: |
+          mkdir -p /tmp/site
+          cp index.html work.html styles.css script.js hero.wasm CNAME robots.txt \
+             sitemap.xml favicon.svg favicon-32.png apple-touch-icon.png og.jpg \
+             as-grotesk.woff2 as-inter.woff2 aspection-hero.webp /tmp/site/
+          cp -r work .well-known /tmp/site/
+          SITE_DIR=/tmp/site node --test src/test/site.test.js
+      - name: Dependency audit (build-time deps only; nothing ships to visitors)
+        working-directory: src/cameo
+        run: npm audit --audit-level=high
+
+  codeql:
+    name: CodeQL static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2 # v4
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2 # v4
+
+  trivy:
+    name: Trivy vuln / secret / misconfig scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+
+  malware-scan:
+    name: ClamAV malware scan (daily)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install ClamAV and refresh signatures
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav clamav-freshclam
+          sudo freshclam --quiet
+      - name: Scan every file in the repo
+        # clamscan exits 1 when something is infected, 2 on error: both fail
+        # the job loudly. Nothing is auto-deleted: a false positive must not
+        # be able to take the site down. Cleanup = revert to the last
+        # known-good commit (see SECURITY.md), which redeploys clean files.
+        run: clamscan --recursive --infected --exclude-dir='^\.git$' .
+
+  live-integrity:
+    name: Live site matches this repo + SSL + blacklist (daily)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: HTTPS is enforced (http redirects to https)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://omnidraglobal.com/)
+          echo "$code"
+          case "$code" in 301\ https://omnidraglobal.com/*|308\ https://omnidraglobal.com/*) ;; *) echo "HTTPS not enforced"; exit 1;; esac
+      - name: Served files are byte-identical to the repo
+        run: |
+          fail=0
+          for f in index.html work.html script.js styles.css hero.wasm .well-known/security.txt; do
+            live=$(curl -fsSL "https://omnidraglobal.com/$f" | sha256sum | cut -d' ' -f1)
+            repo=$(sha256sum "$f" | cut -d' ' -f1)
+            if [ "$live" != "$repo" ]; then echo "MISMATCH $f live=$live repo=$repo"; fail=1; else echo "ok $f"; fi
+          done
+          exit $fail
+
+      - name: SSL certificate valid and not expiring within 14 days
+        run: |
+          end=$(echo | openssl s_client -connect omnidraglobal.com:443 -servername omnidraglobal.com 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+          echo "cert expires: $end"
+          end_s=$(date -d "$end" +%s); now_s=$(date +%s)
+          days=$(( (end_s - now_s) / 86400 ))
+          echo "days remaining: $days"
+          [ "$days" -ge 14 ] || { echo "SSL certificate expiring soon or expired"; exit 1; }
+      - name: Domain not on email/domain blacklists
+        run: |
+          python3 - <<'PYEOF'
+          import socket, sys
+          listed = False
+          for zone in ("dbl.spamhaus.org", "multi.uribl.com"):
+              try:
+                  ans = socket.gethostbyname(f"omnidraglobal.com.{zone}")
+              except Exception:
+                  print(f"ok not listed: {zone}")
+                  continue
+              if ans.startswith("127."):
+                  print(f"LISTED on {zone}: {ans}")
+                  listed = True
+              else:
+                  print(f"ok inconclusive answer from {zone}: {ans} (not a listing code)")
+          sys.exit(1 if listed else 0)
+          PYEOF
+
+  backup:
+    name: Daily site backup artifact
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Tarball + checksum
+        run: |
+          tar --exclude=.git -czf omnidra-site-backup.tar.gz .
+          sha256sum omnidra-site-backup.tar.gz | tee omnidra-site-backup.tar.gz.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: omnidra-site-backup-${{ github.run_id }}
+          path: |
+            omnidra-site-backup.tar.gz
+            omnidra-site-backup.tar.gz.sha256
+          retention-days: 90
