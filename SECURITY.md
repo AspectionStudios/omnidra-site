@@ -23,7 +23,7 @@ npm dependencies. That is where the controls below point.
 
 - HTTPS with an auto-renewed Let's Encrypt certificate; `http://` and
   `www.` 301-redirect to `https://omnidraglobal.com/` (verified live,
-  and re-checked weekly by the `live-integrity` job).
+  and re-checked daily by the `live-integrity` job).
 - Serving from a CDN edge (Fastly) with no origin server of ours to breach.
 - The deployed site is exactly this repo's `main` branch root — version
   control is the deployment, and any bad state is one revert away.
@@ -42,10 +42,11 @@ npm dependencies. That is where the controls below point.
   front (e.g. Cloudflare) or moving hosts — a deliberate trade-off, not an
   oversight.
 - **CI security pipeline** (`.github/workflows/security.yml`), on every
-  push/PR plus weekly: site + security-policy tests, `npm audit`, CodeQL
+  push/PR plus daily: site + security-policy tests, `npm audit`, CodeQL
   static analysis, Trivy (vulnerabilities, secrets, misconfigurations),
-  and on the weekly run a ClamAV malware scan of every file, a live-site
-  integrity check (served bytes must hash-match this repo), and a backup
+  and on the daily run a ClamAV malware scan of every file, a live-site
+  integrity check (served bytes must hash-match this repo), an SSL
+  certificate expiry check, an email/domain blacklist check, and a backup
   tarball artifact with checksum (90-day retention).
 - **Least privilege in CI**: read-only `GITHUB_TOKEN` by default
   (`security-events: write` only on the CodeQL job), no persisted checkout
@@ -54,7 +55,7 @@ npm dependencies. That is where the controls below point.
 - **Dependabot** (`.github/dependabot.yml`): weekly update PRs for the npm
   build deps and the pinned actions, with a 7-day cooldown so a freshly
   published release is never adopted the day it lands.
-- **Backups / restore**: git history is the primary backup; the weekly
+- **Backups / restore**: git history is the primary backup; the daily
   artifact tarball is the second copy. Restore = revert to the last
   known-good commit and push; Pages redeploys clean files. That revert is
   also the malware cleanup: scanners fail loudly and block, but nothing
