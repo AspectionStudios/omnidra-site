@@ -143,7 +143,7 @@ test('Work page: nav on both pages, real Hackster links, local covers, nothing o
   assert.ok(!/__BASE_URL__|__WASM_KB__/.test(work), 'unreplaced token');
 });
 
-test('Work page: each card is one link with a framed, animated aura (static under reduced motion)', () => {
+test('Work page: each card is one link with a distinct project illustration', () => {
   const work = read('work.html'), css = read('styles.css');
   const expect = {
     ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
@@ -151,7 +151,7 @@ test('Work page: each card is one link with a framed, animated aura (static unde
     'bay-calendar': '/bay-calendar/',
     'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
   };
-  const cards = [...work.matchAll(/<article class="wcard-item[^"]*">([\s\S]*?)<\/article>/g)].map(m => m[1]);
+  const cards = [...work.matchAll(/<article class="wcard-item[^"]*" data-project="[^"]+">([\s\S]*?)<\/article>/g)].map(m => m[1]);
   assert.strictEqual(cards.length, Object.keys(expect).length);
   assert.match(work, /id="research-tools"[^>]*>[^]*?bay-calendar\.webp/);
   for (const c of cards) {
@@ -169,15 +169,17 @@ test('Work page: each card is one link with a framed, animated aura (static unde
       assert.match(a[2], /opens in a new tab/);
     }
     assert.ok(c.includes('id="' + a[3] + '"'), 'describedby target exists');
-    assert.match(c, /<div class="frame">[\s\S]*class="aura aura-ring"[\s\S]*<div class="wcard-img"><img /);
+    assert.ok(work.includes('data-project="' + key + '"'));
+    assert.match(c, /<div class="frame">\s*<div class="wcard-img"><img /);
   }
-  assert.match(css, /@keyframes aura-spin\{to\{transform:rotate\(1turn\)\}\}/);
-  assert.match(css, /conic-gradient/);
-  const rm = css.slice(css.lastIndexOf('@media (prefers-reduced-motion:reduce)'));
-  assert.match(rm, /\.aura-spin,\.aura-glow,\.aura-rays\{animation:none\}/);
+  const fx = read('work/projects.js');
+  assert.match(work, /src="work\/projects\.js"/);
+  assert.doesNotMatch(work + css, /aura-/);
+  assert.match(fx, /prefers-reduced-motion/);
+  assert.match(fx, /IntersectionObserver/);
+  assert.match(css, /\.frame canvas\.project-art\{[^}]*pointer-events:none/);
   assert.match(css, /\.wcard:focus-visible\{outline:/);
-  // the aura only animates transform / opacity
-  for (const k of css.matchAll(/@keyframes aura-[a-z]+\{([\s\S]*?\})\}/g)) assert.ok(!/(width|height|top|left|margin|padding|inset)\s*:/.test(k[1]), 'layout in keyframes');
+
 });
 
 test('Work page: Tab cameo on the Rift Rascal portrait (lazy, never takes taps, reduced motion, WebGL optional)', () => {
