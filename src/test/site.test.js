@@ -148,20 +148,26 @@ test('Work page: each card is one link with a framed, animated aura (static unde
   const expect = {
     ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
     heatsense: 'https://www.hackster.io/ruinkeen/heatsense-14599c',
-    'bay-calendar': 'https://github.com/AspectionStudios/Bay-Calendar',
+    'bay-calendar': '/bay-calendar/',
     'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
   };
   const cards = [...work.matchAll(/<article class="wcard-item[^"]*">([\s\S]*?)<\/article>/g)].map(m => m[1]);
   assert.strictEqual(cards.length, Object.keys(expect).length);
   assert.match(work, /id="research-tools"[^>]*>[^]*?bay-calendar\.webp/);
   for (const c of cards) {
-    const a = c.match(/^\s*<a class="wcard" href="([^"]+)" target="_blank" rel="noopener" aria-label="([^"]{10,})" aria-describedby="([^"]+)">/);
+    const a = c.match(/^\s*<a class="wcard" href="([^"]+)" (?:target="_blank" rel="noopener" )?aria-label="([^"]{10,})" aria-describedby="([^"]+)">/);
     assert.ok(a, 'card opens with one whole-card link');
     assert.strictEqual((c.match(/<a\b/g) || []).length, 1, 'no nested links');
     assert.match(c, /<\/a>\s*$/, 'link wraps the whole card');
     const key = c.match(/work\/([a-z-]+)\.webp/)[1];
     assert.strictEqual(a[1], expect[key], key + ' link target');
-    assert.match(a[2], /opens in a new tab/);
+    if (key === 'bay-calendar') {
+      assert.doesNotMatch(a[0], /target=/);
+      assert.match(a[2], /Open The Bay Calendar/);
+    } else {
+      assert.match(a[0], /target="_blank" rel="noopener"/);
+      assert.match(a[2], /opens in a new tab/);
+    }
     assert.ok(c.includes('id="' + a[3] + '"'), 'describedby target exists');
     assert.match(c, /<div class="frame">[\s\S]*class="aura aura-ring"[\s\S]*<div class="wcard-img"><img /);
   }
