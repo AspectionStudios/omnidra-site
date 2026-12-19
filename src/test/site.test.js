@@ -51,7 +51,7 @@ test('every local asset referenced exists; no remote assets', () => {
   for (const r of refs) {
     if (/^(mailto|tel):/.test(r)) continue;
     if (/^https?:/.test(r)) { assert.fail('remote asset ' + r); }
-    assert.ok(fs.existsSync(path.join(SITE, r)), 'missing ' + r);
+    assert.ok(fs.existsSync(path.join(SITE, r.split('?')[0])), 'missing ' + r);
   }
   for (const f of ['og.jpg', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'hero.wasm', 'script.js', 'styles.css'])
     assert.ok(fs.existsSync(path.join(SITE, f)), f);

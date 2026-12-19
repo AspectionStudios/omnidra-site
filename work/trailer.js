@@ -1,7 +1,6 @@
 // The soundtrack, when supplied, is muxed into the video. Enable its control with data-sound.
 const film = document.querySelector('#bay-film');
 const controls = document.querySelector('#bay-controls');
-const toggle = controls.querySelector('button');
 const sound = controls.querySelector('[data-audio]');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let enabled = !motion.matches, visible = false, context, gain, pending = false;
@@ -23,7 +22,6 @@ function scheduleFade() {
   }
 }
 function sync() {
-  toggle.textContent = enabled ? 'Ⅱ  Pause trailer' : '▶  Play trailer';
   if (enabled && visible && !document.hidden) {
     if (!film.hasAttribute('src')) film.src = film.dataset.src;
     film.play().catch(error => {
@@ -32,7 +30,10 @@ function sync() {
         sync();
       }
     });
-  } else film.pause();
+  } else {
+    film.pause();
+    if (!enabled) film.hidden = true;
+  }
   fade();
 }
 film.addEventListener('playing', () => { film.hidden = false; });
@@ -40,9 +41,8 @@ film.addEventListener('error', () => {
   film.hidden = true;
   controls.hidden = true;
 });
-toggle.onclick = () => { enabled = !enabled; sync(); };
 sound.hidden = !film.hasAttribute('data-sound') || !window.AudioContext;
-sound.onclick = async () => {
+sound.onclick = () => {
   if (!context) {
     context = new AudioContext();
     gain = context.createGain();
@@ -57,7 +57,7 @@ sound.onclick = async () => {
   sync();
 };
 if ('IntersectionObserver' in window && film.canPlayType('video/mp4')) {
-  controls.hidden = false;
+  controls.hidden = sound.hidden;
   new IntersectionObserver(entries => {
     visible = entries[entries.length - 1].isIntersecting;
     sync();
