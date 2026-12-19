@@ -107,7 +107,7 @@
             <span class="aura aura-glow" aria-hidden="true"><span class="aura-spin"></span></span>
             <span class="aura aura-flame" aria-hidden="true"><span class="aura-spin aura-mask"><span class="aura-rays"></span></span></span>
             <span class="aura aura-ring" aria-hidden="true"><span class="aura-spin"></span><span class="aura-spin aura-spin-b"></span></span>
-            <div class="wcard-img"><img src="work/bay-calendar.webp" width="800" height="450" alt="The Bay Calendar’s globe with London selected on the Seven Cities history trail" loading="lazy" decoding="async"></div>
+            <div class="wcard-img"><img src="work/bay-calendar.webp" width="800" height="450" alt="The Bay Calendar’s globe with London selected on the Seven Cities history trail" loading="lazy" decoding="async"><video id="bay-film" hidden muted loop playsinline preload="none" data-src="work/bay-calendar.mp4" aria-hidden="true"></video></div>
           </div>
           <div class="wcard-body">
             <p class="num">Interactive chronology · v26</p>
@@ -117,6 +117,10 @@
           </div>
         </a>
       </article>
+    <div id="bay-controls" hidden>
+      <button type="button" aria-controls="bay-film">Play trailer</button>
+      <button type="button" aria-controls="bay-film" aria-pressed="false" data-audio hidden>Sound off</button>
+    </div>
   </section>
 
   <section class="work wrap" id="games" aria-labelledby="games-h">
@@ -146,6 +150,7 @@
   <p>© 2026 Omnidra</p>
   <p class="built"><a class="foot-link" href="./">omnidraglobal.com</a></p>
 </footer>
+<script type="module" src="work/trailer.js"></script>
 <script type="module" src="work/cameo.js"></script>
 </body>
 </html>

@@ -219,3 +219,8 @@ section.xf{padding-top:0;margin-top:clamp(72px,11vw,128px)}
 .tab-cameo{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .6s}
 .tab-cameo.on{opacity:1}
 .tab-cameo canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+
+#bay-film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#bay-controls:not([hidden]){display:flex;gap:10px;margin:14px 0 0 12px}
+#bay-controls button{border:1px solid #785aa6;border-radius:24px;background:#161124;color:#eee5ff;padding:0 18px;min-height:44px;font:inherit;font-size:14px;cursor:pointer}
+#bay-controls button:is(:hover,:focus-visible,[aria-pressed=true]){background:#352351;border-color:#deb7ff}
