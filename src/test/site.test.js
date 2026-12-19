@@ -148,10 +148,12 @@ test('Work page: each card is one link with a framed, animated aura (static unde
   const expect = {
     ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
     heatsense: 'https://www.hackster.io/ruinkeen/heatsense-14599c',
+    'bay-calendar': 'https://github.com/AspectionStudios/Bay-Calendar',
     'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
   };
   const cards = [...work.matchAll(/<article class="wcard-item[^"]*">([\s\S]*?)<\/article>/g)].map(m => m[1]);
-  assert.strictEqual(cards.length, 3, 'three cards');
+  assert.strictEqual(cards.length, Object.keys(expect).length);
+  assert.match(work, /id="research-tools"[^>]*>[^]*?bay-calendar\.webp/);
   for (const c of cards) {
     const a = c.match(/^\s*<a class="wcard" href="([^"]+)" target="_blank" rel="noopener" aria-label="([^"]{10,})" aria-describedby="([^"]+)">/);
     assert.ok(a, 'card opens with one whole-card link');
