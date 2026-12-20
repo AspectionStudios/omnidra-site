@@ -38,20 +38,24 @@
       }
     }catch{}
   }
-  // Only the explicit test link arms a single navigation. Measurements stay
-  // in the destination document and never enter storage or a network request.
-  const diagnostic=link && new URLSearchParams(location.search).get('coil')==='diagnose';
-  let badge,cacheState='Checking cache';
+  // The hosted calendar owns the switch, even when opened by an old Work link.
+  const diagnostic=link && document.getElementById('coil-status');
+  let cacheState='Checking cache';
+  const enabled=()=>diagnostic?.querySelector('button').getAttribute('aria-pressed')==='true';
   function status(label){
     if(!diagnostic)return;
     cacheState=label;
-    if(!badge){
-      badge=document.createElement('div');
-      badge.id='coil-status';
-      badge.setAttribute('role','status');
-      document.body.append(badge);
-    }
-    badge.textContent='Dragon test · '+label;
+    diagnostic.querySelector('span').textContent=enabled()?'Dragon test · '+label:'Dragon test';
+  }
+  if(diagnostic){
+    const toggle=diagnostic.querySelector('button');
+    toggle.addEventListener('click',()=>{
+      const on=!enabled();
+      toggle.setAttribute('aria-pressed',String(on));
+      toggle.textContent=on?'On':'Off';
+      status(cacheState);
+    });
+    addEventListener('pageshow',()=>{diagnostic.hidden=false});
   }
 
   function report(run){
@@ -105,7 +109,7 @@
       }
     };
     const again=add('a','Test again');
-    again.href='/bay-calendar/?coil=diagnose';
+    again.href='/bay-calendar/?coil=diagnose&v=11';
     add('button','Close').onclick=()=>box.close();
     box.onclose=()=>box.remove();
     document.body.append(box);
@@ -233,18 +237,18 @@
     plan();
     return start=>{
       cancel();
-      if(diagnostic){
+      if(diagnostic)diagnostic.hidden=true;
+      if(enabled()){
         start.test=true;
         start.state=cacheState;
-        badge?.remove();badge=null;
       }
       if(!prepared||!eligible())return;
       const {w,h,dpr}=viewport();
       if(prepared.w===w&&prepared.h===h&&prepared.dpr===dpr&&
          Math.hypot((prepared.x-start.x)*w,(prepared.y-start.y)*h)<10){
         Object.assign(start,prepared,{cached:true});
-        if(diagnostic)start.state='Cache ready';
-      }else if(diagnostic)start.state='Live · launch position or size changed';
+        if(start.test)start.state='Cache ready';
+      }else if(start.test)start.state='Live · launch position or size changed';
     };
   }
 

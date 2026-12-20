@@ -124,8 +124,8 @@ test('total payload under 400 KB (top-level files; Work page images checked belo
 
 test('Work page: nav on both pages, real Hackster links, local covers, nothing off-limits', () => {
   const work = read('work.html'), index = read('index.html');
-  assert.match(index, /<a href="work\.html">Work<\/a>/);
-  assert.match(work, /<a href="work\.html" aria-current="page">Work<\/a>/);
+  assert.match(index, /<a href="work\.html\?v=11">Work<\/a>/);
+  assert.match(work, /<a href="work\.html\?v=11" aria-current="page">Work<\/a>/);
   assert.match(work, /<meta name="viewport" content="width=device-width/);
   assert.match(work, /<title>Work — Omnidra<\/title>/);
   for (const u of ['https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
@@ -148,7 +148,7 @@ test('Work page: each card is one link with a distinct project illustration', ()
   const expect = {
     ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
     heatsense: 'https://www.hackster.io/ruinkeen/heatsense-14599c',
-    'bay-calendar': '/bay-calendar/?coil=diagnose',
+    'bay-calendar': '/bay-calendar/?coil=diagnose&amp;v=11',
     'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
   };
   const cards = [...work.matchAll(/<article class="wcard-item[^"]*" data-project="[^"]+">([\s\S]*?)<\/article>/g)].map(m => m[1]);
@@ -257,8 +257,8 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=10"/);
-  assert.match(html, /href="work\/coil\.css\?v=6"/);
+  assert.match(html, /src="work\/coil\.js\?v=11"/);
+  assert.match(html, /href="work\/coil\.css\?v=7"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
   assert.match(coil, /pagereveal/);
@@ -345,21 +345,23 @@ test('dragon playback preloads contact in budget, preserves order and closes bit
   }
 });
 
-test('local flight diagnostics require the calendar opt-in and group callback gaps by pose', () => {
+test('local flight diagnostics use the hosted switch and group callback gaps by pose', () => {
   const source = read('work/coil.js');
   const code = source.slice(source.indexOf('const diagnostic='), source.indexOf('const frames=152'));
   const vm = require('node:vm');
   const nodes = {};
   function load(search,link) {
     return vm.runInNewContext(code+'\n({diagnostic,report})', {
-      URLSearchParams, location:{search}, link,
+      addEventListener(){}, URLSearchParams, location:{search}, link,
       document:{
+        getElementById:()=>({querySelector:()=>({addEventListener(){},getAttribute:()=>"true"})}),
         createElement:tag => nodes[tag]={append(){},setAttribute(){},showModal(){}},
         body:{append(){}}
       }
     });
   }
-  assert.ok(!load('',true).diagnostic);
+  assert.ok(load('',true).diagnostic);
+  assert.match(read('bay-calendar/index.html'), /id="coil-status".*aria-pressed="true"/);
   assert.ok(!load('?coil=diagnose',null).diagnostic);
   const opt=load('?coil=diagnose',true);
   assert.ok(opt.diagnostic);

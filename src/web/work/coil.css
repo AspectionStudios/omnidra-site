@@ -61,9 +61,18 @@ html.calm185 #omni-coil :is(svg,img){transition:none}
 }
 #coil-status {
   position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
-  z-index:2147483646;pointer-events:none;padding:8px 16px;
+  z-index:2147483646;pointer-events:none;padding:6px 7px 6px 15px;box-sizing:border-box;
   border-radius:24px;width:max-content;max-width:90vw;color:#90eaff;
 }
+#coil-status:not([hidden]) {display:flex;align-items:center;gap:10px}
+#coil-status[hidden] {display:none}
+#coil-status button {
+  pointer-events:auto;cursor:pointer;flex:none;font:600 13px/1.4 system-ui;
+  border-radius:20px;border:1px solid #516984;padding:6px 13px;
+  background:#172338;color:#deefff;min-width:52px;min-height:32px;
+}
+#coil-status button[aria-pressed="true"] {background:#8be7ff;color:#06101f}
+#coil-status button:focus-visible {outline:2px solid white;outline-offset:2px}
 #coil-report {
   margin:auto;width:min(450px,92vw);max-height:90dvh;overflow:auto;
   padding:clamp(16px,4vw,28px);box-sizing:border-box;border-radius:20px;
