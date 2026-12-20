@@ -39,3 +39,9 @@ Run `python src/coil/compare-flight.py` with Chromium and Playwright from the re
 The launch uses the first animation frame after view-transition readiness and texture preparation. Chromium can send a frame timestamp earlier than image decode completion. Starting both from the same callback avoids negative time jumps. Up to 600 ms of a stall can be recovered while the reveal radius is constant. Navigation is still native. The background worker is limited to return flights. Worker errors and timeouts fall back to the original 90 steps.
 
 The tail uses manual loop-invariant code motion on the affine side and sample loops, keeping stroke order and double precision. Related research covers [polyhedral scheduling](https://arxiv.org/abs/2612.08368) and [batch-invariant kernels](https://arxiv.org/abs/2611.05871). A WebGPU prototype on Chromium SwiftShader matched across 32, 64, 128 and 256 lanes, but differed from the CPU reference on 2,316 of 3,384 coordinate components at impact. It is excluded from production. [Nacrith](https://arxiv.org/abs/2602.19626) addresses probability-table precision in arithmetic coding. This flight uses WebP textures and Canvas 2D.
+
+## Return animation cache
+
+On eligible desktop viewports, the calendar prepares 152 transparent PNGs during idle time using the live renderer. Cache Storage holds one sequence per origin, capped at 128 MiB of PNG data. The home page reads up to four frames ahead and renders live whenever a bitmap is unavailable. Navigation never waits for preparation.
+
+When changing flight geometry, textures or timing, bump the frame cache version in both copies of coil.js and update the script URLs on both pages. Test an immediate click, a return after preparation, and a viewport resize before clicking. In each case the home page should release the flight canvas and finish the transition.

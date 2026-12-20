@@ -1,4 +1,4 @@
-// Celestial Coil. The two pages share only the launch coordinates.
+// Celestial Coil. The two pages share launch coordinates and a local frame cache.
 (() => {
   const link = document.getElementById('omni-coil');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,6 +38,175 @@
       }
     }catch{}
   }
+  // One origin-local, versioned sequence. PNG keeps transparent edges exact.
+  const frames=152, prefix='omnidra-coil-frames-', version='8';
+  const cacheName=s=>prefix+[version,s.w,s.h,s.dpr,s.x,s.y].join('-');
+  const frameURL=i=>location.origin+'/work/.coil-frames/'+i;
+  const limit=128*1024*1024;
+  function viewport(){
+    const w=innerWidth,h=innerHeight;
+    return {w,h,dpr:Math.min(devicePixelRatio,3,Math.sqrt(5200000/(w*h)))};
+  }
+  function eligible(){
+    return isSecureContext && !reduce.matches && !window.motion185?.matches &&
+      !navigator.connection?.saveData && 'caches' in window && 'createImageBitmap' in window;
+  }
+  // A missing or late bitmap never blocks a frame. The procedural renderer
+  // remains available through the whole flight, including mid-flight eviction.
+  function playback(start){
+    const {w,h,dpr}=viewport();
+    if(!start.cached||start.w!==w||start.h!==h||start.dpr!==dpr||!eligible())return;
+    const slots=new Map();
+    let cache,closed=false,first=0;
+    function clear(){
+      closed=true;
+      for(const image of slots.values())image?.close();
+      slots.clear();
+    }
+    async function read(i){
+      slots.set(i,null);
+      try{
+        const response=await cache.match(frameURL(i));
+        if(!response){clear();return}
+        const blob=await response.blob();
+        if(closed||!slots.has(i))return;
+        const image=await createImageBitmap(blob);
+        if(closed||!slots.has(i)){image.close();return}
+        if(image.width!==Math.floor(w*dpr)||image.height!==Math.floor(h*dpr)){
+          image.close();clear();return;
+        }
+        slots.set(i,image);
+      }catch{clear()}
+    }
+    function at(i){
+      if(closed)return;
+      first=i;
+      if(!cache)return;
+      for(const [j,image] of slots)if(j<i){image?.close();slots.delete(j)}
+      for(let j=i;j<Math.min(frames,i+4);j++)if(!slots.has(j))read(j);
+      return slots.get(i);
+    }
+    const name=cacheName(start);
+    Promise.resolve().then(()=>caches.has(name)).then(async found=>{
+      if(!found||closed)return;
+      cache=await caches.open(name);
+      at(first);
+    }).catch(clear);
+    return {at,clear};
+  }
+
+  // On the calendar, wait for initial layout and yield to user input.
+  function prepare(link){
+    let timer,idle,prepared,session;
+    let lastInput=0;
+    const busy=()=>{lastInput=performance.now()};
+    for(const event of ['pointerdown','keydown','scroll','wheel']){
+      addEventListener(event,busy,{passive:true,capture:true});
+    }
+    function cancel(){
+      clearTimeout(timer);
+      if(idle)cancelIdleCallback(idle);
+      session?.abort();
+    }
+    function plan(){
+      cancel();
+      if(!eligible()||document.hidden||!navigator.locks||!window.requestIdleCallback||
+         !('onpagereveal' in window)||!CSS.supports('view-transition-name: coil'))return;
+      timer=setTimeout(()=>{idle=requestIdleCallback(begin)},500);
+    }
+    function begin(){
+      const size=viewport(),{w,h,dpr}=size;
+      if(!eligible()||document.hidden||w*h*dpr*dpr>2100000||w<800)return;
+      const img=link.querySelector('img'),r=img.getBoundingClientRect();
+      // Target the fully hovered head, independent of its current CSS tween.
+      const transform=new DOMMatrix(getComputedStyle(img).transform);
+      const x=Math.round((r.left+r.width/2-transform.e-7)*64)/64/w;
+      const y=Math.round((r.top+r.height/2-transform.f+6)*64)/64/h;
+      const start={...size,x,y};
+      if(!r.width||!r.height||x<0||x>1||y<0||y>1)return;
+      session=new AbortController();
+      const {signal}=session;
+      bake(start,signal,()=>performance.now()-lastInput<450).then(ok=>{
+        if(ok&&!signal.aborted)prepared=start;
+      }).catch(()=>{}); // Cache storage and quota can be denied.
+    }
+    addEventListener('pagehide',cancel);
+    addEventListener('pageshow',plan);
+    addEventListener('resize',plan);
+    document.addEventListener('visibilitychange',plan);
+    reduce.addEventListener('change',plan);
+    window.motion185?.addEventListener('change',plan);
+    plan();
+    return start=>{
+      cancel();
+      if(!prepared||!eligible())return;
+      const {w,h,dpr}=viewport();
+      if(prepared.w===w&&prepared.h===h&&prepared.dpr===dpr&&
+         Math.hypot((prepared.x-start.x)*w,(prepared.y-start.y)*h)<10){
+        Object.assign(start,prepared,{cached:true});
+      }
+    };
+  }
+
+  // A single writer across tabs. Resume an interrupted sequence from disk.
+  // Use the same DOM Canvas and HTMLImageElement sources as live rendering.
+  // Schedule one frame per idle slice, with at most one asynchronous PNG encode.
+  function idleSlice(signal,busy){
+    return new Promise((resolve,reject)=>{
+      let ticket;
+      function abort(){
+        cancelIdleCallback(ticket);
+        reject(signal.reason);
+      }
+      function check(deadline){
+        if(busy()||deadline.timeRemaining()<5){ticket=requestIdleCallback(check);return}
+        signal.removeEventListener('abort',abort);
+        resolve();
+      }
+      signal.throwIfAborted();
+      signal.addEventListener('abort',abort,{once:true});
+      ticket=requestIdleCallback(check);
+    });
+  }
+  async function bake(start,signal,busy){
+    const name=cacheName(start);
+    return navigator.locks.request(prefix,{ifAvailable:true},async lock=>{
+      if(!lock||signal.aborted)return false;
+      for(const old of await caches.keys())if(old.startsWith(prefix)&&old!==name)await caches.delete(old);
+      const cache=await caches.open(name);
+      const keys=new Set((await cache.keys()).map(r=>r.url));
+      if(keys.size===frames)return true;
+      const {quota,usage}=await navigator.storage.estimate();
+      if(quota-usage<2*limit)return false;
+      // Leave the initial page load alone, including calendar texture decode.
+      await new Promise(resolve=>setTimeout(resolve,1400));
+      signal.throwIfAborted();
+      warmScales();
+      await Promise.all([hd,poses,scaleMap].map(img=>img.decode()));
+      if(hd.naturalWidth!==3072||scaleMap.naturalWidth!==2304||scaleMap.naturalHeight!==216)return false;
+      const paint=flight(start,false,undefined,true);
+      let bytes=0;
+      for(let i=0;i<frames;i++){
+        signal.throwIfAborted();
+        const key=frameURL(i);
+        if(keys.has(key)){
+          bytes+=(await (await cache.match(key)).blob()).size;
+          continue;
+        }
+        await idleSlice(signal,busy);
+        if(!eligible()||signal.aborted||document.hidden)return false;
+        const canvas=paint(i/frames);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        if(!blob||signal.aborted)return false;
+        bytes+=blob.size;
+        if(bytes>limit){await caches.delete(name);return false}
+        await cache.put(key,new Response(blob));
+        await new Promise(resolve=>setTimeout(resolve,16));
+      }
+      return true;
+    });
+  }
+  let fanGrid;
   function renderScales(W,H,N){
     const atlas=document.createElement('canvas');
     atlas.width=W*N;atlas.height=H;
@@ -104,7 +273,7 @@
   // Draw in local coordinates so the edge detail survives the lens pass.
   // Fixed affine sample grids. Keep all dependent products in their original
   // order and only tabulate the terms independent of pose and vane side.
-  let fanGrid;
+
   function makeFanGrid(){
     return Array.from({length:5},(_,k)=>{
       const width=13.5-k*.85;
@@ -172,7 +341,7 @@
     }
   }
 
-  function lens(c,w,h,p){
+  function recoil(p){
     const phase=(p-.818)/.18;
     if(phase<0)return;
     // Damped kick plus a small secondary return, centered at contact.
@@ -180,7 +349,10 @@
     const root=document.documentElement;
     root.style.setProperty('--coil-recoil',
       'translate('+(-1.2*kick+.32*settle)+'%,'+(.75*kick)+'%) rotate('+(-.74*kick+.32*settle)+'deg) scale('+(1+.064*kick+.024*Math.abs(settle))+')');
-    if(phase>.64)return;
+  }
+  function lens(c,w,h,p){
+    const phase=(p-.818)/.18;
+    if(phase<0||phase>.64)return;
     c.save();c.translate(w*.5,h*.5);c.rotate(-.37);
     c.globalCompositeOperation='lighter';
     const radius=Math.hypot(w,h)*(.08+.57*smooth(phase/.64));
@@ -284,16 +456,18 @@
       c.strokeStyle='#dcfbff';c.lineWidth=1.8;c.stroke();
     }
   }
-  function flight(start, outgoing=false, ready=Promise.resolve()) {
+  function flight(start, outgoing=false, ready=Promise.resolve(), baking=false) {
+    const {w,h,dpr}=baking?start:viewport();
     const canvas=document.createElement('canvas');
-    canvas.id='omni-flight';canvas.setAttribute('aria-hidden','true');
-    const c=canvas.getContext('2d');
-    if(!c) return;
-    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,3,Math.sqrt(5200000/(w*h)));
     canvas.width=w*dpr;canvas.height=h*dpr;
+    if(!baking){
+      canvas.id='omni-flight';canvas.setAttribute('aria-hidden','true');
+    }
+    const c=canvas.getContext('2d');
+    if(!c)return;
     c.scale(dpr,dpr);
     c.imageSmoothingQuality="high";
-    document.documentElement.append(canvas);
+    if(!baking)document.documentElement.append(canvas);
     let paintScales;
     const unit=Math.min(43,Math.min(w,h)*.047);
     const count=140;
@@ -319,10 +493,12 @@
       const coord=j=>u*u*u*a[j]+3*u*u*t*b[j]+3*u*t*t*m[j]+t*t*t*e[j];
       return [coord(0)*w,coord(1)*h];
     }
+    if(baking)return p=>{paint(p);return canvas};
+    const replay=!outgoing?playback(start):null;
     let time,previous,gate;
     let recovered=0;
     let raf;
-    function stop(){document.documentElement.style.removeProperty("--coil-recoil");cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
+    function stop(){replay?.clear();document.documentElement.style.removeProperty("--coil-recoil");cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
     addEventListener('pagehide',stop);
     function draw(now){
       // A decoded-image callback can run after the timestamp of the next
@@ -352,6 +528,17 @@
         } else stop();
         return;
       }
+      recoil(p);
+      const frame=replay?.at(Math.floor(p*frames));
+      if(frame){
+        c.save();c.resetTransform();
+        c.clearRect(0,0,canvas.width,canvas.height);
+        c.drawImage(frame,0,0);
+        c.restore();
+      }else paint(p);
+      raf=requestAnimationFrame(draw);
+    }
+    function paint(p){
       c.clearRect(0,0,w,h);
       const s=p*1.28+p*p*.48;
       if(outgoing){
@@ -456,7 +643,6 @@
         c.restore();
       }
       c.globalCompositeOperation='source-over';
-      raf=requestAnimationFrame(draw);
     }
     // Start on a frame boundary after reveal. Do not bake a full texture
     // synchronously while its cached WebP is still being decoded.
@@ -472,6 +658,7 @@
   }
 
   if(link){
+    const attachCache=prepare(link);
     head.src='/work/coil-rest.webp';
     poses.src=atlasURL;
     loadDetail();
@@ -538,7 +725,7 @@
       const start={x:(r.x+r.width/2)/innerWidth,y:(r.y+r.height/2)/innerHeight,at:Date.now()};
       warm();
       if('onpagereveal' in window && 'onpageswap' in window && CSS.supports('view-transition-name: coil')){
-        try{sessionStorage.setItem(key,JSON.stringify(start));leaving=true;return}catch{}
+        try{attachCache(start);sessionStorage.setItem(key,JSON.stringify(start));leaving=true;return}catch{}
       }
       e.preventDefault();leaving=true;
       setTimeout(()=>{location.assign(link.href);leaving=false},duration-90);

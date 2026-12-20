@@ -10,6 +10,16 @@ candidate = Path('work/coil.js').read_text()
 
 def fixture(script):
     # Bypass scheduling only. Exercise the real frame math, paths and images.
+    if 'function paint(p)' in script:
+        # Newer builds share a pose renderer with the idle cache builder.
+        code = script[script.index('const link ='):script.index('  if(link){')]
+        code = code.replace('if(baking)return p=>{paint(p);return canvas};',
+                            'return p=>{paint(p);return canvas};')
+        return "async()=>{"+code+"""
+        head.src='/work/coil-rest.webp';poses.src=atlasURL;loadDetail();warmScales();
+        await Promise.all([head,poses,hd,scaleMap].map(m=>m.decode()));
+        return flight({x:.43,y:.05});
+        }"""
     start = script.index('const link =')
     end = script.index('    function draw(now){')
     body = script.index('      if(p===1 || reduce.matches)', end)
