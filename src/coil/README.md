@@ -52,6 +52,6 @@ Run `python3 src/coil/compare-reveal.py` with Chromium and Python Playwright to 
 
 ## On-device diagnostics
 
-Open `/bay-calendar/?coil=diagnose` in Chrome. Wait for the cache badge to say **Cache ready** or **Live**, then use the return link in the same tab. Click earlier to test a cold return. The home page consumes the one-time opt-in from the existing session handoff. The report stays in memory and copies only on request.
+From Work, click The Bay Calendar to open `/bay-calendar/?coil=diagnose` in Chrome. The plain `/bay-calendar/` URL skips diagnostics. Wait for the cache badge to say **Cache ready** or **Live**, then use the return link in the same tab. Click earlier to test a cold return. The home page consumes the one-time opt-in from the existing session handoff. The report stays in memory and copies only on request.
 
 The report groups callback intervals by the starting pose. Tail strike covers 75% through just before 90% of the motion. A cache hit means the renderer drew a prepared bitmap. A long interval can include browser scheduling and other work. These timings do not measure GPU presentation or identify a single cause. Clock adjustment measures time added by the existing stall recovery logic.

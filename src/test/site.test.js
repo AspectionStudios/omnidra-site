@@ -148,7 +148,7 @@ test('Work page: each card is one link with a distinct project illustration', ()
   const expect = {
     ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
     heatsense: 'https://www.hackster.io/ruinkeen/heatsense-14599c',
-    'bay-calendar': '/bay-calendar/',
+    'bay-calendar': '/bay-calendar/?coil=diagnose',
     'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
   };
   const cards = [...work.matchAll(/<article class="wcard-item[^"]*" data-project="[^"]+">([\s\S]*?)<\/article>/g)].map(m => m[1]);
@@ -163,7 +163,7 @@ test('Work page: each card is one link with a distinct project illustration', ()
     assert.strictEqual(a[1], expect[key], key + ' link target');
     if (key === 'bay-calendar') {
       assert.doesNotMatch(a[0], /target=/);
-      assert.match(a[2], /Open The Bay Calendar/);
+      assert.match(a[2], /Open The Bay Calendar with dragon diagnostics/);
     } else {
       assert.match(a[0], /target="_blank" rel="noopener"/);
       assert.match(a[2], /opens in a new tab/);
