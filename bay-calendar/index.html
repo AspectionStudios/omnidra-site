@@ -5560,6 +5560,27 @@ function tleMatcher(q){
    !!window.alt55?.(e).toLowerCase().includes(q)
 }
 
+// Cache one chronological view. Preserve stable tie order by checking
+// input identity and all three sort keys, including in-place date edits.
+let previousRows35=[],dateKeys35=new Float64Array(0);
+function chronological35(rows){
+ const n=rows.length;
+ if(n===previousRows35.length){
+  let j=0;
+  for(;j<n;j++){
+   const e=rows[j],i=3*j;
+   if(e!==previousRows35[j]||e.by!==dateKeys35[i]||e.m!==dateKeys35[i+1]||e.d!==dateKeys35[i+2])break
+  }
+  if(j===n)return tleKbdList;
+ }
+ if(dateKeys35.length<n*3)dateKeys35=new Float64Array(n*3);
+ for(let j=0;j<n;j++){
+  const e=rows[j],i=j*3;
+  dateKeys35[i]=e.by;dateKeys35[i+1]=e.m;dateKeys35[i+2]=e.d
+ }
+ previousRows35=rows;
+ return rows.slice().sort(order35)
+}
 function tleRender() {
   const q   = tleSearchQuery.toLowerCase().trim();
   const filtered=tleFilteredEvents();
@@ -5570,10 +5591,10 @@ function tleRender() {
   const trackW = (wrap.clientWidth || 800) * zoom;
   const innerW = trackW - TLE_PAD * 2; // usable width after padding
   track.style.width = trackW + 'px';
-  track.innerHTML = '';
+  const batch=document.createDocumentFragment();
 
   // Build keyboard-nav list (chronological)
-  tleKbdList = evs.slice().sort(order35);
+  tleKbdList = chronological35(evs);
 
   // Search matches
   tleSearchMatches = q ? tleKbdList : [];
@@ -5589,7 +5610,7 @@ function tleRender() {
   // Axis
   const axis = document.createElement('div');
   axis.className = 'tle-axis';
-  track.appendChild(axis);
+  batch.appendChild(axis);
 
   // helper: BY → pixel x with padding
   // One projection per distinct year for both the timeline and its density strip.
@@ -5605,19 +5626,19 @@ function tleRender() {
   for(const [year,label] of [[BY_MIN,'Big Bang'],[1,'BY 1'],[1995000,'5001 BCE'],[2000001,'1 CE'],[2001500,'1500'],[2001800,'1800'],[2001900,'1900'],[2001950,'1950'],[2002000,'2000']]){
    let x=bx(year);if(x-prevX<66||x>trackW-56)continue;
    const tick=document.createElement('span');tick.style.cssText='position:absolute;bottom:8px;color:#bdcade;font:11px monospace;transform:translateX(-50%);white-space:nowrap;left:'+x+'px';
-   tick.textContent=label;track.append(tick);prevX=x
+   tick.textContent=label;batch.append(tick);prevX=x
   }
   // Now line
   const nowX = bx(new Date(time55.now()).getUTCFullYear()+2000000);
   const nowLine = document.createElement('div');
   nowLine.className = 'tle-now';
   nowLine.style.left = nowX + 'px';
-  track.appendChild(nowLine);
+  batch.appendChild(nowLine);
   const nowLabel = document.createElement('div');
   nowLabel.className = 'tle-now-label';
   nowLabel.textContent = time55.live?'Now':fmtBY(new Date(time55.now()).getUTCFullYear()+2000000)+' BY';
   nowLabel.style.left = (nowX + 4) + 'px';
-  track.appendChild(nowLabel);
+  batch.appendChild(nowLabel);
 
   // Spark line
   const sparkX = bx(SPARK);
@@ -5627,16 +5648,26 @@ function tleRender() {
   const sparkLabel = document.createElement('div');
   sparkLabel.style.cssText = 'position:absolute;top:4px;font-family:Space Mono,monospace;font-size:9px;color:rgba(180,120,220,0.7);white-space:nowrap;left:' + (sparkX+4) + 'px';
   sparkLabel.textContent = '⚡ Spark';
-  track.appendChild(sparkLine);
-  track.appendChild(sparkLabel);
+  batch.appendChild(sparkLine);
+  batch.appendChild(sparkLabel);
 
   // ── CLUSTER DETECTION ──
   // Sort events by pixel x, then group those within CLUSTER_R px of each other.
   const CLUSTER_R = 34; // px — tap radius; anything closer gets grouped
   const sorted = tleKbdList;
   const groups = [];
-  sorted.forEach(function(e) {
-    const x = bx(e.by);
+  // All equal years are contiguous. Accumulate integer density counts
+  // here, retaining the original per-event order for floating point centroids.
+  const density=[];
+  for(let j=0;j<sorted.length;){
+   const year=sorted[j].by,pos=position(year),x=TLE_PAD+pos*innerW;
+   let local=0,wiki=0,wd=0,quake=0;
+   do{
+    const e=sorted[j++];
+    if(e.c==='wiki')wiki++;
+    else if(e.c==='wikidata')wd++;
+    else if(e.c==='quake')quake++;
+    else local++;
     const last = groups[groups.length-1];
     if (last && x - last.cx <= CLUSTER_R) {
       last.events.push(e);
@@ -5644,7 +5675,9 @@ function tleRender() {
     } else {
       groups.push({cx: x, events: [e]});
     }
-  });
+   }while(j<sorted.length&&sorted[j].by===year);
+   density.push({pos,local,wiki,wd,quake})
+  }
 
   // Render range bars first (behind everything)
   evs.forEach(function(e) {
@@ -5654,7 +5687,7 @@ function tleRender() {
     bar.className = 'tle-range';
     bar.style.left  = lo + 'px';
     bar.style.width = Math.max(2, hi - lo) + 'px';
-    track.appendChild(bar);
+    batch.appendChild(bar);
   });
 
   groups.forEach(function(g) {
@@ -5725,13 +5758,14 @@ function tleRender() {
     });
 
     wrapper.appendChild(dot);
-    track.appendChild(wrapper);
+    batch.appendChild(wrapper);
   });
 
+  track.replaceChildren(batch);
   if(window.refreshList)window.refreshList();
   document.querySelector('.tle-density-label').textContent='Event density · '+(field('scaleMode').value==='era'?'spacing varies by era':'logarithmic distance from The Spark');
   // Density chart
-  drawDensity(evs, trackW, innerW, position);
+  renderBins35(density,trackW,innerW);
 
   // Counts
   const wikiCount = tleShowWiki ? WIKI_EVENTS.length : 0;
@@ -5749,7 +5783,7 @@ function tleRender() {
     + (QUAKE_EVENTS.length ? ' · red = USGS' : '');
 }
 
-function drawDensity(evs, trackW, innerW, position) {
+function renderBins35(density,trackW,innerW) {
   const canvas = document.getElementById('tleDensity');
   if (!canvas) return;
   const scale=Math.min(1,4096/trackW);trackW*=scale;innerW=trackW-2*TLE_PAD;canvas.width=Math.round(trackW);
@@ -5763,14 +5797,13 @@ function drawDensity(evs, trackW, innerW, position) {
   const wikidataCounts = new Array(BINS).fill(0);
   const quakeCounts = new Array(BINS).fill(0);
 
-  evs.forEach(function(e) {
-    const pos = position(e.by);
-    const bin = Math.min(BINS-1, Math.floor((TLE_PAD + pos * innerW) / trackW * BINS));
-    if (e.c === 'wiki') wikiCounts[bin]++;
-    else if (e.c === 'wikidata') wikidataCounts[bin]++;
-    else if (e.c === 'quake') quakeCounts[bin]++;
-    else counts[bin]++;
-  });
+  for(const r of density){
+    const bin=Math.min(BINS-1,Math.floor((TLE_PAD+r.pos*innerW)/trackW*BINS));
+    counts[bin]+=r.local;
+    wikiCounts[bin]+=r.wiki;
+    wikidataCounts[bin]+=r.wd;
+    quakeCounts[bin]+=r.quake;
+  }
 
   const maxCount = Math.max(1, ...counts.map(function(c,i){ return c + wikiCounts[i] + wikidataCounts[i] + quakeCounts[i]; }));
   const binW = trackW / BINS;
@@ -7981,17 +8014,41 @@ function paint48(w,h,x,y,r,fast,ctxOverride=ctx,lonOverride=lon,latOverride=lat,
      values[m++]=(1-z)**3
     }
    }
-   grid48={key,values,m}
+   // Stable counting sort by source latitude, once per projection. Rotation
+   // changes longitude only. Each sample still writes its original pixel.
+   const starts=new Uint32Array(2049);
+   for(let k=5;k<m;k+=7)starts[1+(values[k]>>>12)]++;
+   for(let b=1;b<starts.length;b++)starts[b]+=starts[b-1];
+   const ordered=new Float64Array(m);
+   for(let k=0;k<m;k+=7){
+    const row=values[k+5]>>>12,dst=7*starts[row]++;
+    for(let q=0;q<7;q++)ordered[dst+q]=values[k+q]
+   }
+   grid48={key,values:ordered,m}
   }
   const {values,m}=grid48;
   pix.fill(0);
   for(let j=0;j<m;){
    const i=values[j++],a=values[j++],b=values[j++],z=values[j++],u=Math.floor(u0+values[j++])&4095,idx=(values[j++]+u)*4,rim=values[j++];
-   const L=mode==='day'?1:mode==='night'?0:Math.min(1,Math.max(0,(sun7?(sun7[0]*a+sun7[1]*b+sun7[2]*z)*6:(-.82*a+.23*b+.32*z)*3.6)+.46)),mix=L*L*(3-2*L);
-   const f=mix*(.68+.48*z),n=(1-mix)*1.4;
-   pix[i]=D[idx]*f+N[idx]*n+rim*46;
-   pix[i+1]=D[idx+1]*f+N[idx+1]*n+rim*144;
-   pix[i+2]=D[idx+2]*f+N[idx+2]*n+rim*215;pix[i+3]=255
+   // For clamped sunlight at either endpoint smoothstep is exactly 0 or 1.
+   // Only twilight needs both 4096 x 2048 textures. Keep all math in doubles.
+   const light=(sun7?(sun7[0]*a+sun7[1]*b+sun7[2]*z)*6:(-.82*a+.23*b+.32*z)*3.6)+.46;
+   if(light>=1){
+    const f=.68+.48*z;
+    pix[i]=D[idx]*f+rim*46;
+    pix[i+1]=D[idx+1]*f+rim*144;
+    pix[i+2]=D[idx+2]*f+rim*215;
+   }else if(light<=0){
+    pix[i]=N[idx]*1.4+rim*46;
+    pix[i+1]=N[idx+1]*1.4+rim*144;
+    pix[i+2]=N[idx+2]*1.4+rim*215;
+   }else{
+    const mix=light*light*(3-2*light),f=mix*(.68+.48*z),n=(1-mix)*1.4;
+    pix[i]=D[idx]*f+N[idx]*n+rim*46;
+    pix[i+1]=D[idx+1]*f+N[idx+1]*n+rim*144;
+    pix[i+2]=D[idx+2]*f+N[idx+2]*n+rim*215;
+   }
+   pix[i+3]=255
   }
  }else
  for(let j=0,i=0;j<H;j++){
