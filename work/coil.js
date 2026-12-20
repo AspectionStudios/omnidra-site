@@ -6,6 +6,8 @@
   const clamp = n => Math.max(0, Math.min(1,n));
   const smooth = n => clamp(n)**2 * (3-2*clamp(n));
   const head = new Image();
+  const poses = new Image();
+  const atlasURL='/work/coil-poses.webp';
   const duration = 2350;
   const tau = 2*Math.PI;
 
@@ -79,6 +81,60 @@
       c.fillStyle=metal;c.fill();c.lineWidth=.8;c.strokeStyle='#baf4ff';c.stroke();
     }
   }
+  // Resolve shoulder, elbow and wrist in local spine coordinates. Opposing
+  // legs reach on alternate beats, keeping the talons clear of the torso.
+  function limb(c,r,p,side,rear){
+    const stride=tau*(p*1.85+(side < 0 ? .5 : 0)+(rear ? .34 : 0));
+    const x=(rear?-1:1)*(.42+.84*Math.sin(stride)),y=1.65+.58*Math.cos(stride);
+    const a=Math.atan2(y,x),bend=Math.acos(clamp(Math.hypot(x,y)/2.54));
+    const elbow=a+(rear?-1:1)*bend;
+    c.save();c.scale(r,side*r);c.translate(0,.47);
+    const ex=1.27*Math.cos(elbow),ey=1.27*Math.sin(elbow);
+    function bone(ax,ay,bx,by,radius){
+      const len=Math.hypot(bx-ax,by-ay);
+      c.save();c.translate(ax,ay);c.rotate(Math.atan2(by-ay,bx-ax));
+      const shade=c.createLinearGradient(0,-radius,0,radius);
+      ['#376197','#d4efff','#87aed4','#294478','#83b9dc'].forEach((color,i)=>shade.addColorStop(i/4,color));
+      c.fillStyle=shade;
+      c.beginPath();c.ellipse(len/2,0,len*.62,radius,0,0,tau);c.fill();
+      for(let j=1;j<5;j++){
+        const pos=j*.19*len;
+        c.beginPath();c.moveTo(pos,-radius*.88);c.quadraticCurveTo(pos+.19,0,pos,radius*.86);
+        c.strokeStyle='#11284f99';c.lineWidth=.034;c.stroke();
+      }
+      c.restore();
+    }
+    bone(0,0,ex,ey,.36);bone(ex,ey,x,y,.247);
+    // Swept elbow spur and a raised, overlapping wrist guard.
+    c.save();c.translate(ex,ey);c.rotate(elbow);
+    const spur=c.createLinearGradient(0,-.3,0,.3);
+    ['#2f538c','#e7faff','#4276b2'].forEach((tone,i)=>spur.addColorStop(i/2,tone));
+    c.fillStyle=spur;c.beginPath();c.moveTo(-.52,-.26);
+    c.quadraticCurveTo(.12,-.32,.76,-.11);c.quadraticCurveTo(.22,-.04,-.21,.27);c.fill();
+    c.restore();
+    c.translate(x,y);c.rotate(.32*Math.sin(stride));
+    c.fillStyle=spur;c.beginPath();c.ellipse(0,0,.37,.24,0,0,tau);c.fill();
+    for(let j=-1;j<=1;j++){
+      c.save();c.rotate(j*(.57+.17*Math.sin(stride)));
+      bone(.05,0,.51,.09,.12);
+      c.beginPath();c.moveTo(.4,0);c.quadraticCurveTo(.82,-.03,.92,.47);
+      c.quadraticCurveTo(.72,.18,.41,.17);c.closePath();
+      c.fillStyle='#eff9ff';c.fill();c.lineWidth=.022;c.strokeStyle='#587db1';c.stroke();c.restore();
+    }
+    c.restore();
+  }
+
+  // The head is a 13-pose Blender render. Interpolate adjacent views to avoid
+  // stepping the mandible on high refresh rate displays.
+  function pose(c,amount){
+    const n=clamp(amount)*12,lo=Math.floor(n),hi=Math.min(12,lo+1);
+    function blit(i){
+      c.drawImage(poses,(i%4)*384,Math.floor(i/4)*288,384,288,-187.5,-154.625,375,281.25);
+    }
+    blit(lo);
+    if(hi!==lo){c.save();c.globalAlpha=n-lo;blit(hi);c.restore()}
+  }
+
   function face(c,r,unit,p,bank){
     const z=Math.max(unit*.008,r/55);
     c.scale(z,-z);
@@ -95,13 +151,18 @@
     }
     c.rotate(.068*Math.sin(23*p));
     c.transform(1,bank*.08,0,1-.14*bank*bank,0,0);
-    c.drawImage(head,-128,-116,320,220);
+    const turn=.5-.5*Math.cos(20*p+.25);
+    if(poses.naturalWidth)pose(c,turn);
+    else c.drawImage(head,-128,-116,320,220);
+    c.save();
+    if(poses.naturalWidth)c.translate(-turn*33,14-turn*26);
     const light=c.createRadialGradient(45,-22,0,45,-22,18);
     light.addColorStop(0,'#ebffff');light.addColorStop(.24,'#5effff9c');light.addColorStop(1,'#187bff00');
     c.fillStyle=light;c.fillRect(27,-40,36,36);
+    c.restore();
     for(let side of [-1,1]){
       const wave=28*Math.sin(p*30+side);
-      c.beginPath();c.moveTo(132,2);
+      c.beginPath();c.moveTo(130-turn*39,-6-turn*19);
       c.bezierCurveTo(77,side*60,55,side*119+wave,-42,side*91);
       c.quadraticCurveTo(-105,side*74-wave,-208,side*102+wave);
       c.strokeStyle='#dcfbff';c.lineWidth=1.8;c.stroke();
@@ -182,9 +243,11 @@
         const dx=next.x-x,dy=next.y-y,L=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
         if(r<.01)continue;
         c.save();c.translate(x,y);c.rotate(angle);
+        if(j===22||j===83)limb(c,r,p,1,j===83);
         if(j%3===0)fin(c,r,j,p,bank);
         const sun=.64*Math.cos(angle+.36)+.36*bank;
         paintScales(c,r,L,sun);
+        if(j===19||j===81)limb(c,r,p,-1,j===81);
         if(j===count+1)fan(c,unit,p);
         if(j===1&&head.naturalWidth)face(c,r,unit,p,bank);
         c.restore();
@@ -197,14 +260,31 @@
         c.fillStyle='rgba(139,211,255,'+((1-u)*.82)+')';
         c.beginPath();c.arc(x+r*Math.cos(a),y+r*Math.sin(a),.55+j%4*.42,0,tau);c.fill();
       }
+      // A moving caustic breaks across the scale rows.
+      for(let i=2;i<spine.length;i+=2){
+        const m=spine[i],wave=Math.pow(.5+.5*Math.cos(i*.22-p*43),18);
+        if(wave<.08)continue;
+        c.fillStyle='rgba(85,179,255,'+wave*.48+')';
+        c.beginPath();c.arc(m.x,m.y,1+wave*2,0,tau);c.fill();
+      }
       // Leading pearl and its refracted light.
-      if(s<1){
-        const [x,y]=point(s+.035);
+      if(s<1 && spine[1]){
+        const [hx,hy]=point(s),[ax,ay]=point(s+.012);
+        const tangent=Math.atan2(ay-hy,ax-hx);
+        const distance=unit*(3.4+.46*Math.cos(20*p))*(.25+.75*smooth(s/.13));
+        const x=spine[1].x+distance*Math.cos(tangent);
+        const y=spine[1].y+distance*Math.sin(tangent);
         const radius=unit*.91;
         const glow=c.createRadialGradient(x,y,0,x,y,radius);
         glow.addColorStop(0,'#eeffff');glow.addColorStop(.14,'#70dfff');
         glow.addColorStop(.35,'#1996ff80');glow.addColorStop(1,'#0d4bff00');
         c.fillStyle=glow;c.fillRect(x-radius,y-radius,2*radius,2*radius);
+        c.save();c.translate(x,y);c.rotate(7*p);
+        for(let i=0;i<2;i++){
+          c.rotate(1.1);c.strokeStyle='#8bdcffab';c.lineWidth=1;
+          c.beginPath();c.ellipse(0,0,radius*.56,radius*.18,0,0,tau);c.stroke();
+        }
+        c.restore();
       }
       c.globalCompositeOperation='source-over';
       raf=requestAnimationFrame(draw);
@@ -215,6 +295,46 @@
 
   if(link){
     head.src='/work/long.svg?v=2';
+    poses.src=atlasURL;
+    const portrait=document.createElement('canvas');
+    portrait.width=192;portrait.height=144;portrait.setAttribute('aria-hidden','true');
+    const brush=portrait.getContext('2d');
+    let progress=0,goal=0,request=0,previous=0;
+    const still=()=>reduce.matches||window.motion185?.matches;
+    function portraitFrame(t){
+      request=0;
+      if(!poses.naturalWidth||!brush)return;
+      if(still())goal=0;
+      const dt=previous?Math.min(64,t-previous):16;
+      previous=t;
+      progress+=(goal-progress)*(1-Math.exp(-dt/95));
+      brush.setTransform(1,0,0,1,0,0);brush.clearRect(0,0,192,144);
+      brush.translate(96,72);brush.scale(.51,.51);pose(brush,progress);
+      if(Math.abs(goal-progress)>.002)request=requestAnimationFrame(portraitFrame);
+    }
+    function aim(value){
+      goal=value;
+      if(!request)request=requestAnimationFrame(portraitFrame);
+    }
+    if(brush)poses.decode().then(()=>{
+      link.append(portrait);link.classList.add('sculpted');aim(0);
+    }).catch(()=>{});
+    link.addEventListener('pointermove',e=>{
+      if(still())return;
+      const box=link.getBoundingClientRect();
+      const x=clamp((e.clientX-box.left)/box.width),y=clamp((e.clientY-box.top)/box.height);
+      link.style.setProperty('--coil-x',(x-.5)*14+'deg');
+      link.style.setProperty('--coil-y',(.5-y)*18+'deg');
+      link.style.setProperty('--gem-x',(x-.5)*13+'px');
+      aim(.2+.8*x);
+    });
+    link.addEventListener('focus',()=>aim(.65));
+    const rest=()=>{
+      aim(0);
+      for(const prop of ['--coil-x','--coil-y','--gem-x'])link.style.removeProperty(prop);
+    };
+    for(const ev of ['pointerleave','pointercancel','blur'])link.addEventListener(ev,rest);
+    addEventListener('pageshow',rest);
     let leaving=false;
     addEventListener('pageshow',()=>{leaving=false;link.style.removeProperty('opacity')});
     addEventListener('pageswap',e=>{
@@ -259,6 +379,7 @@
       vt.skipTransition();return;
     }
     head.src='/work/long.svg?v=2';
+    poses.src=atlasURL;
     const root=document.documentElement;
     root.classList.add('coil-arrival');
     const stop=flight(start);

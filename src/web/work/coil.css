@@ -55,3 +55,13 @@ html.calm185 #omni-coil :is(svg,img){transition:none}
 @media(prefers-reduced-motion:no-preference){
  html:not(.calm185) #omni-coil:is(:hover,:focus-visible)::before{transform:translate(-9px,6px)}
 }
+#omni-coil.sculpted img{visibility:hidden}
+#omni-coil.sculpted::before{display:none}
+#omni-coil canvas{position:absolute;inset:-6px auto auto -10px;width:57px;height:auto;pointer-events:none;transform:scaleX(-1) rotate(-12deg);filter:drop-shadow(0 2px 2px #06152c) drop-shadow(0 0 3px #59b4fc75)}
+@media(max-width:960px){#omni-coil canvas{width:52px}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.calm185) #omni-coil canvas{transition:transform .35s ease}
+ html:not(.calm185) #omni-coil:is(:hover,:focus-visible) canvas{transform:translate(-7px,6px) scale(-1.17,1.17) rotate(4deg)}
+ html:not(.calm185) #omni-coil:is(:hover,:focus-visible) svg{transform:rotateX(var(--coil-y,8deg)) rotateY(var(--coil-x,-6deg)) scale(1.05);transition-duration:.18s}
+ html:not(.calm185) #omni-coil .pearl{translate:var(--gem-x,0) 0;transition:translate .2s}
+}
