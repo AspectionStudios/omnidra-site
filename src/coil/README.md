@@ -16,3 +16,15 @@ The page draws neighboring poses into a canvas, using the existing SVG while the
 - [Three.js CCDIKSolver](https://threejs.org/docs/pages/CCDIKSolver.html) and [TubeGeometry](https://threejs.org/docs/pages/TubeGeometry.html) informed the joint and path comparisons. The browser needs no additional 3D library.
 - [MDN canvas optimization](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) covers caching repeated geometry. [Canvas compositing](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/globalCompositeOperation) describes the additive lighting used for the pearl.
 - [Chrome cross-document transitions](https://developer.chrome.com/docs/web-platform/view-transitions/cross-document) explains the early registration of the page reveal listener and navigation timing.
+
+## High-resolution flight
+
+Generate the optional 768 × 576 poses with four times the base pixel count using the same workflow.
+
+```sh
+blender -b --factory-startup -t 2 -P src/coil/sculpt.py -- /tmp/coil-detail hd
+python3 src/coil/pack.py /tmp/coil-detail work/coil-hd.webp hd
+cp work/coil-hd.webp src/web/work/
+```
+
+The small sheet stays available during decoding and when the browser requests reduced data. The fan uses vector paths for close-ups. Its lens crossing occurs at 81.8% of the flight and drives the transform on the incoming page. Reduced motion bypasses the flight.

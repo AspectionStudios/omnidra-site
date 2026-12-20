@@ -13,7 +13,7 @@ sc.cycles.use_denoising=False
 sc.render.film_transparent=True
 sc.render.resolution_x=480
 sc.render.resolution_y=360
-sc.render.resolution_percentage=100
+sc.render.resolution_percentage=200 if 'hd' in sys.argv else 100
 sc.view_settings.view_transform='AgX'
 sc.view_settings.look='AgX - Medium High Contrast'
 sc.world=b.data.worlds.new('Dusk')
@@ -80,6 +80,16 @@ for side in (-1,1):
   z=54-j*16
   horn([(4,26,z*.48,23),(-39,41,z*.89,24),(-67-j%3*11,42,z*1.34,12),(-123+abs(j-3)*5,45,z*1.27+15,.1)], [silver,steel,blue][j%3],.47)
   horn([(-13,43,z*.68,7),(-48,53,z,10),(-92,49,z*1.3+6,.1)],silver,.4)
+ # Incised cheek armor, brow ridges and horn collars.
+ for j in range(3):
+  for k in range(4):
+   x=19-10*k-4*(j%2); z=1-6*j+1.2*k; y=52+2*j-1.15*k
+   orb((x,side*y,z),(8,2.6,4.4),silver if (k+j)%3 else steel,-.28)
+ for k in range(6):
+  horn([(24-5*k,54-k,34+1.7*k,1.2),(18-5*k,55-k,39+1.7*k,1.5),(8-6*k,51-k,43+1.8*k,.1)],white,.6)
+ for k in range(4):
+  orb((-9-k*3,34*side,60+k*3),(12-k,11-k,2),silver,-.57)
+ horn([(83,21,18,1),(100,22,12,2),(120,22,16,.1)],ice)
  orb((37,side*39,20),(24,8,15),night,.31)
  orb((43,side*45,20),(14,6,6),glow,.33)
  orb((46,side*50.7,19),(1.6,1,5),night)

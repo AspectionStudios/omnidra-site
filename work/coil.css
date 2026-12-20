@@ -22,12 +22,12 @@
 .coil-arrival::view-transition-group(root),.coil-arrival::view-transition-group(flight){animation:none}
 .coil-arrival::view-transition-group(flight){z-index:2}
 .coil-arrival::view-transition-old(root),.coil-arrival::view-transition-new(flight){animation:none;mix-blend-mode:normal}
-.coil-arrival::view-transition-new(root){mix-blend-mode:normal;animation:open-gate 2.35s linear both}
+.coil-arrival::view-transition-new(root){mix-blend-mode:normal;animation:open-gate 2.53s linear both;transform:var(--coil-recoil,none);transform-origin:center}
 @keyframes open-gate{
  0%,32%{clip-path:circle(0% at 50% 50%)}
  48%{clip-path:circle(20% at 50% 50%)}
  68%{clip-path:circle(58% at 50% 50%)}
- 82%,100%{clip-path:circle(73% at 50% 50%)}
+ 76%,100%{clip-path:circle(73% at 50% 50%)}
 }
 #omni-coil{padding-left:10px;box-sizing:border-box}
 @media(max-width:960px){

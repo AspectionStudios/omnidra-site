@@ -8,13 +8,18 @@
   const head = new Image();
   const poses = new Image();
   const atlasURL='/work/coil-poses.webp';
-  const duration = 2350;
+  const hd = new Image();
+  const duration = 2530;
+  function loadDetail(){
+    if(!reduce.matches && !navigator.connection?.saveData && !window.motion185?.matches)
+      hd.src='/work/coil-hd.webp';
+  }
   const tau = 2*Math.PI;
 
   // Bake curved, overlapping scale rows at different incident light angles.
   // Each texel sits on a cylindrical neck with a smaller enamel dome on top.
   function scales() {
-    const W=64,H=144,N=24;
+    const W=96,H=216,N=24;
     const atlas=document.createElement('canvas');
     atlas.width=W*N;atlas.height=H;
     const ctx=atlas.getContext('2d'), pixels=ctx.createImageData(W*N,H);
@@ -25,8 +30,8 @@
       const rim=(1-nz)**3;
       for(let x=0;x<W;x++){
         const edge=4+12*(row%2)+16*b*b;
-        if(x<edge)continue;
-        const a=Math.min(1,(x-edge)/31);
+        if(x/1.5<edge)continue;
+        const a=Math.min(1,(x/1.5-edge)/31);
         const bevel=Math.exp(-a*17);
         const tx=.34*(a-.7)-.59*bevel;
         const ty=b*(.34+.45*bevel);
@@ -38,7 +43,8 @@
           const diffuse=clamp(.73*Z+light*Y-.25*X);
           const spec=clamp((Z+light*.57*Y-.19*X)/Math.sqrt(1+.325*light*light+.0361));
           const shine=spec**30*123+spec**128*88+70*bevel;
-          const base=(22+148*diffuse+shine)*groove;
+          const striation=4*Math.sin(74*a+8*b*b)+2*Math.sin(96*b);
+          const base=(22+148*diffuse+shine+striation)*groove;
           const i=(y*W*N+k*W+x)*4;
           pixels.data[i]=base*.93+rim*102;
           pixels.data[i+1]=base*1.06+14+rim*151;
@@ -69,18 +75,85 @@
     c.beginPath();c.moveTo(-r*.31,r*.85);c.quadraticCurveTo(-r*.64,height*.94,-sweep,height);
     c.lineWidth=.8;c.strokeStyle='#b9f1ff';c.stroke();
   }
-  function fan(c,unit,p){
-    c.scale(unit/38,unit/38);
-    const metal=c.createLinearGradient(2,0,-148,0);
-    for(const [k,col] of [[0,'#142d51'],[.3,'#77bbfb'],[.56,'#f5ffff'],[.78,'#75a0df'],[1,'#172d61']]) metal.addColorStop(k,col);
-    for(let k=-4;k<=4;k++){
-      const x=-156+17*Math.abs(k),y=13*k+22*Math.sin(25*p+k*.45);
-      c.beginPath();c.moveTo(5,-3);
-      c.bezierCurveTo(-44,-9+k*6,x*.6,y-24,x,y);
-      c.bezierCurveTo(x*.69,y-9,-48,10+k*6,5,4);
-      c.fillStyle=metal;c.fill();c.lineWidth=.8;c.strokeStyle='#baf4ff';c.stroke();
+  // Each plume has a swept midrib and two independently shaded vanes.
+  // Draw in local coordinates so the edge detail survives the lens pass.
+  function fan(c,unit,p,impact,w,h){
+    const reach=Math.max(w*.94,h*.76);
+    const magnify=unit/38+(reach/156-unit/38)*impact;
+    c.scale(magnify,magnify);
+    for(const k of [-4,4,-3,3,-2,2,-1,1,0]){
+      c.save();
+      const angle=k*(.114+.048*impact)+.046*Math.sin(29*p+k*.55);
+      c.rotate(angle);
+      const len=156-12*Math.abs(k);
+      const bend=14*Math.sin(p*23+k*.26)-k*.7;
+      const width=13.5-Math.abs(k)*.85;
+      const mid=t=>bend*Math.sin(t*Math.PI)*t*1.8;
+      const half=t=>width*(Math.sin(Math.PI*t)**.76)*(.48+t);
+      const color=c.createLinearGradient(0,0,-len,0);
+      const streak=.45+.23*Math.sin(k*.83+p*46);
+      for(const [u,tint] of [[0,'#0b2044'],[streak*.5,'#457eba'],[streak,'#ecffff'],
+        [streak+.095,'#8abbee'],[.86,'#35629e'],[1,'#bafaff']]) color.addColorStop(u,tint);
+      for(const side of [-1,1]){
+        c.beginPath();c.moveTo(3,0);
+        for(let i=0;i<=36;i++){
+          const t=i/36;
+          c.lineTo(-len*t,mid(t)+side*half(t));
+        }
+        for(let i=36;i>=0;i--)c.lineTo(-len*i/36,mid(i/36));
+        c.closePath();c.fillStyle=color;c.fill();
+        c.save();c.clip();
+        if(side===1){c.fillStyle='#071d4996';c.fillRect(-len,-42,len+4,84)}
+        if(impact>.03){
+          c.lineWidth=.24;
+          for(let i=1;i<48;i++){
+            const t=i/49;
+            c.strokeStyle=i%3?'#d6f6ff5e':'#103d766b';
+            c.beginPath();c.moveTo(-len*t,mid(t));
+            c.quadraticCurveTo(-len*(t+.07),mid(t)+side*half(t)*.85,
+              -len*(t+.2),mid(t+.1)+side*half(t)*1.45);
+            c.stroke();
+          }
+        }
+        c.restore();
+        c.strokeStyle=side<0?'#d2f9ff':'#538acc';c.lineWidth=.42;c.stroke();
+      }
+      c.restore();
+    }
+    // Layered silver coverts join the fan to the last vertebra.
+    const guard=c.createLinearGradient(0,-7,0,8);
+    ['#66a2dc','#ebfcff','#3d6ba5','#142c52','#6fa4db'].forEach((col,i)=>guard.addColorStop(i/4,col));
+    for(let k=-2;k<=2;k++){
+      c.save();c.rotate(k*.19);c.beginPath();c.moveTo(4,0);
+      c.quadraticCurveTo(-9,-8,-27+Math.abs(k)*4,0);
+      c.quadraticCurveTo(-7,8,4,0);c.fillStyle=guard;c.fill();
+      c.strokeStyle='#a1ddff';c.lineWidth=.35;c.stroke();c.restore();
     }
   }
+
+  function lens(c,w,h,p){
+    const phase=(p-.818)/.18;
+    if(phase<0)return;
+    // Damped kick plus a small secondary return, centered at contact.
+    const u=phase*14, kick=u*Math.exp(1-u), settle=Math.sin(phase*10)*Math.exp(-phase*5);
+    const root=document.documentElement;
+    root.style.setProperty('--coil-recoil',
+      'translate('+(-1.2*kick+.32*settle)+'%,'+(.75*kick)+'%) rotate('+(-.74*kick+.32*settle)+'deg) scale('+(1+.064*kick+.024*Math.abs(settle))+')');
+    if(phase>.64)return;
+    c.save();c.translate(w*.5,h*.5);c.rotate(-.37);
+    c.globalCompositeOperation='lighter';
+    const radius=Math.hypot(w,h)*(.08+.57*smooth(phase/.64));
+    c.scale(1,.73);c.globalAlpha=.48*(1-phase/.64)**2;
+    for(let j=0;j<36;j++){
+      const a=j*2.4,dist=radius*(1+.34*Math.sin(j*13));
+      c.rotate(a);
+      c.lineWidth=1+(j%3)*.55;c.strokeStyle='#afdfff';
+      c.beginPath();c.moveTo(dist,0);c.lineTo(dist*(1.02+.09*Math.sin(j*11)**2),0);c.stroke();
+      c.rotate(-a);
+    }
+    c.restore();
+  }
+
   // Resolve shoulder, elbow and wrist in local spine coordinates. Opposing
   // legs reach on alternate beats, keeping the talons clear of the torso.
   function limb(c,r,p,side,rear){
@@ -127,9 +200,11 @@
   // The head is a 13-pose Blender render. Interpolate adjacent views to avoid
   // stepping the mandible on high refresh rate displays.
   function pose(c,amount){
+    const sheet=hd.complete&&hd.naturalWidth===3072?hd:poses;
+    const sw=sheet.naturalWidth/4,sh=sheet.naturalHeight/4;
     const n=clamp(amount)*12,lo=Math.floor(n),hi=Math.min(12,lo+1);
     function blit(i){
-      c.drawImage(poses,(i%4)*384,Math.floor(i/4)*288,384,288,-187.5,-154.625,375,281.25);
+      c.drawImage(sheet,(i%4)*sw,Math.floor(i/4)*sh,sw,sh,-187.5,-154.625,375,281.25);
     }
     blit(lo);
     if(hi!==lo){c.save();c.globalAlpha=n-lo;blit(hi);c.restore()}
@@ -173,9 +248,10 @@
     canvas.id='omni-flight';canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d');
     if(!c) return;
-    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,1.65);
+    const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio,3,Math.sqrt(5200000/(w*h)));
     canvas.width=w*dpr;canvas.height=h*dpr;
     c.scale(dpr,dpr);
+    c.imageSmoothingQuality="high";
     document.documentElement.append(canvas);
     const paintScales=scales(),unit=Math.min(43,Math.min(w,h)*.047);
     // Cubic spine in viewport coordinates. The last bend opens into a whip.
@@ -193,7 +269,7 @@
       return [coord(0)*w,coord(1)*h];
     }
     let time,raf;
-    function stop(){cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
+    function stop(){document.documentElement.style.removeProperty("--coil-recoil");cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
     addEventListener('pagehide',stop);
     function draw(now){
       time ??= now;
@@ -211,6 +287,10 @@
         c.fillStyle='rgba(6,7,10,'+smooth((p-.46)/.42)+')';c.fillRect(0,0,w,h);
       }
       const length=.68-.2*smooth((p-.55)/.39);
+      // Wind up, drive the last few joints toward the lens, then peel off.
+      const attack=smooth((p-.747)/.076);
+      const release=smooth((p-.825)/.075);
+      const impact=attack*(1-release);
       const count=140;
       const spine=[];
       for(let i=-1;i<=count;i++){
@@ -222,7 +302,11 @@
         const depth=1/(1-z);
         const size=unit*depth*(.075+.925*(1-u)**.71)*(.14+.86*smooth(v/.13));
         const bank=Math.sin(15*v-5*p);
-        spine.push({x:x+(x-w/2)*z*.18,y:y+(y-h/2)*z*.18,size,bank});
+        const tip=smooth((u-.78)/.22);
+        const shift=impact*tip;
+        spine.push({x:x+(x-w/2)*z*.18+shift*w*.08,
+          y:y+(y-h/2)*z*.18-shift*h*.16,
+          size:size*(1+shift*9),bank});
       }
       // Cast a soft shadow across the page below the dragon.
       c.save();
@@ -248,7 +332,7 @@
         const sun=.64*Math.cos(angle+.36)+.36*bank;
         paintScales(c,r,L,sun);
         if(j===19||j===81)limb(c,r,p,-1,j===81);
-        if(j===count+1)fan(c,unit,p);
+
         if(j===1&&head.naturalWidth)face(c,r,unit,p,bank);
         c.restore();
       }
@@ -260,6 +344,21 @@
         c.fillStyle='rgba(139,211,255,'+((1-u)*.82)+')';
         c.beginPath();c.arc(x+r*Math.cos(a),y+r*Math.sin(a),.55+j%4*.42,0,tau);c.fill();
       }
+      if(spine.length===count+2){
+        const tip=spine[count+1],prev=spine[count];
+        const angle=Math.atan2(prev.y-tip.y,prev.x-tip.x);
+        // Cross the actual lens center regardless of viewport aspect.
+        const aim=Math.atan2(tip.y-h*.5,tip.x-w*.5);
+        const correction=Math.atan2(Math.sin(aim-angle),Math.cos(aim-angle));
+        const snap=smooth((p-.80)/.017)*(1-smooth((p-.826)/.039))*
+          (correction+19*(p-.818));
+        c.save();
+        c.globalCompositeOperation='source-over';
+        c.translate(tip.x,tip.y);c.rotate(angle+snap);
+        fan(c,unit,p,impact,w,h);
+        c.restore();
+      }
+      lens(c,w,h,p);
       // A moving caustic breaks across the scale rows.
       for(let i=2;i<spine.length;i+=2){
         const m=spine[i],wave=Math.pow(.5+.5*Math.cos(i*.22-p*43),18);
@@ -296,6 +395,7 @@
   if(link){
     head.src='/work/long.svg?v=2';
     poses.src=atlasURL;
+    loadDetail();
     const portrait=document.createElement('canvas');
     portrait.width=192;portrait.height=144;portrait.setAttribute('aria-hidden','true');
     const brush=portrait.getContext('2d');
@@ -380,6 +480,7 @@
     }
     head.src='/work/long.svg?v=2';
     poses.src=atlasURL;
+    loadDetail();
     const root=document.documentElement;
     root.classList.add('coil-arrival');
     const stop=flight(start);
