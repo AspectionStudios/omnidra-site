@@ -124,8 +124,8 @@ test('total payload under 400 KB (top-level files; Work page images checked belo
 
 test('Work page: nav on both pages, real Hackster links, local covers, nothing off-limits', () => {
   const work = read('work.html'), index = read('index.html');
-  assert.match(index, /<a href="work\.html\?v=13">Work<\/a>/);
-  assert.match(work, /<a href="work\.html\?v=13" aria-current="page">Work<\/a>/);
+  assert.match(index, /<a href="work\.html\?v=14">Work<\/a>/);
+  assert.match(work, /<a href="work\.html\?v=14" aria-current="page">Work<\/a>/);
   assert.match(work, /<meta name="viewport" content="width=device-width/);
   assert.match(work, /<title>Work — Omnidra<\/title>/);
   for (const u of ['https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
@@ -148,7 +148,7 @@ test('Work page: each card is one link with a distinct project illustration', ()
   const expect = {
     ghostwire: 'https://www.hackster.io/ruinkeen/ghostwire-a-sixth-sense-for-psoc-edge-city-4d650b',
     heatsense: 'https://www.hackster.io/ruinkeen/heatsense-14599c',
-    'bay-calendar': '/bay-calendar/?v=13',
+    'bay-calendar': '/bay-calendar/?v=14',
     'rift-rascal': 'https://aspectionstudios.com/?from=omnidra',
   };
   const cards = [...work.matchAll(/<article class="wcard-item[^"]*" data-project="[^"]+">([\s\S]*?)<\/article>/g)].map(m => m[1]);
@@ -257,8 +257,8 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=13"/);
-  assert.match(html, /href="work\/coil\.css\?v=9"/);
+  assert.match(html, /src="work\/coil\.js\?v=14"/);
+  assert.match(html, /href="work\/coil\.css\?v=10"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
   assert.match(coil, /pagereveal/);
@@ -350,7 +350,9 @@ test('dragon playback preloads contact in budget, preserves order and closes bit
 
 test('hosted dragon ships without diagnostic UI or sampling', () => {
   for (const file of ['work.html','bay-calendar/index.html','work/coil.js','work/coil.css']) {
-    assert.doesNotMatch(read(file), /coil-status|coil-report|coil=diagnose|Dragon test|run\.rows|dragon diagnostics/i);
+    const content=read(file);
+    if(file!=='work/coil.js')assert.doesNotMatch(content,/coil-status/);
+    assert.doesNotMatch(content, /coil-report|coil=diagnose|Dragon test|run\.rows|dragon diagnostics/i);
   }
 });
 
@@ -363,4 +365,21 @@ test('Work, hosted calendar, and return player share a release', () => {
   assert.ok(calendar.includes('/work/coil.js?v='+version+'"'));
   assert.ok(calendar.includes('id="omni-coil" href="/?flight='+version+'"'));
   assert.ok(player.includes("location.search==='?flight="+version+"'"));
+});
+
+test('a cached calendar with the current player retires its old switch and keeps unrelated URL state', () => {
+  const source=read('work/coil.js');
+  const init=source.slice(source.indexOf('  if(link){')+11,source.indexOf('    const attachCache'));
+  const version=html.match(/coil\.js\?v=(\d+)/)[1];
+  let removed=false,href,url;
+  require('node:vm').runInNewContext(init,{
+    URL,location:{href:'https://omnidraglobal.com/bay-calendar/?coil=diagnose&v=12&view=1#globe'},
+    history:{replaceState:(_,title,next)=>{url=next}},
+    document:{getElementById:id=>id==='coil-status'?{remove(){removed=true}}:null},
+    link:{setAttribute:(key,value)=>{if(key==='href')href=value}}
+  });
+  assert.ok(removed);
+  assert.equal(href,'/?flight='+version);
+  assert.equal(url.search,'?v='+version+'&view=1');
+  assert.equal(url.hash,'#globe');
 });

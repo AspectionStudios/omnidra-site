@@ -669,6 +669,16 @@
   }
 
   if(link){
+    // An earlier HTML document can survive longer than its deferred script.
+    // Retire its switch and route the return to the matching home player.
+    document.getElementById('coil-status')?.remove();
+    link.setAttribute('href','/?flight=14');
+    const entry=new URL(location.href);
+    if(entry.searchParams.get('coil')==='diagnose'){
+      entry.searchParams.delete('coil');
+      entry.searchParams.set('v','14');
+      history.replaceState(history.state,'',entry);
+    }
     const attachCache=prepare(link);
     head.src='/work/coil-rest.webp';
     poses.src=atlasURL;
@@ -746,9 +756,9 @@
   }
   // A release-specific return URL fetches the matching player even if an older
   // homepage is cached. Restore the public URL without another navigation.
-  if(location.search==='?flight=13'){
+  if(location.search==='?flight=14'){
     addEventListener('pageshow',()=>{
-      if(location.search==='?flight=13')history.replaceState(history.state,'','/'+location.hash);
+      if(location.search==='?flight=14')history.replaceState(history.state,'','/'+location.hash);
     },{once:true});
   }
   // The flight is one-way. Ordinary and history navigations stay native.
