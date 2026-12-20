@@ -31,3 +31,11 @@ cp work/coil-hd.webp work/coil-rest.webp src/web/work/
 The small sheet stays available during decoding and when the browser requests reduced data. The fan uses vector paths for close-ups. Its lens crossing occurs at 81.8% of the flight and drives the transform on the incoming page. Reduced motion bypasses the flight.
 
 Run `python src/coil/scales.py` with Node and Pillow after changing the procedural scale renderer. It regenerates both copies of the lossless lighting sheet and verifies every RGBA byte. Cold or failed requests can still use the original shader.
+
+## Chromebook frame pacing
+
+Run `python src/coil/compare-flight.py` with Chromium and Playwright from the repository root for a fixed-pose regression against b099109. The test bypasses the clock so it can compare 23 poses including the lens contact at three viewport sizes. The separate site test checks the worker's complete WebAssembly state against the original field warmup. Retest this if the Zig module adds mutable state outside linear memory.
+
+The launch uses the first animation frame after view-transition readiness and texture preparation. Chromium can send a frame timestamp earlier than image decode completion. Starting both from the same callback avoids negative time jumps. Up to 600 ms of a stall can be recovered while the reveal radius is constant. Navigation is still native. The background worker is limited to return flights. Worker errors and timeouts fall back to the original 90 steps.
+
+The tail uses manual loop-invariant code motion on the affine side and sample loops, keeping stroke order and double precision. Related research covers [polyhedral scheduling](https://arxiv.org/abs/2612.08368) and [batch-invariant kernels](https://arxiv.org/abs/2611.05871). A WebGPU prototype on Chromium SwiftShader matched across 32, 64, 128 and 256 lanes, but differed from the CPU reference on 2,316 of 3,384 coordinate components at impact. It is excluded from production. [Nacrith](https://arxiv.org/abs/2602.19626) addresses probability-table precision in arithmetic coding. This flight uses WebP textures and Canvas 2D.

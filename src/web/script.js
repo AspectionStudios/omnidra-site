@@ -13,6 +13,7 @@
   var ex, img = null, bw = 0, bh = 0, scale = 1, visible = true, raf = 0, last = 0, running = false;
   var MAX_PX = 400000;
 
+  var params;
   function size() {
     var r = hero.getBoundingClientRect();
     var cw = Math.max(1, Math.round(r.width)), ch = Math.max(1, Math.round(r.height));
@@ -20,7 +21,8 @@
     scale = Math.min(0.85, Math.sqrt(MAX_PX / (cw * ch)));
     bw = Math.max(16, Math.floor(cw * scale)); bh = Math.max(16, Math.floor(ch * scale));
     var n = Math.round(Math.min(2200, Math.max(500, (cw * ch) / 420)));
-    if (!ex.init(bw, bh, n, (Math.random() * 4294967295) >>> 0)) return false;
+    params = [bw, bh, n, (Math.random() * 4294967295) >>> 0];
+    if (!ex.init(...params)) return false;
     canvas.width = bw; canvas.height = bh;
     img = new ImageData(new Uint8ClampedArray(ex.memory.buffer, ex.pixels_ptr(), bw * bh * 4), bw, bh);
     return true;
@@ -41,10 +43,40 @@
     else if (!want && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
   }
 
-  function start(instance) {
+  function start(instance, module) {
     ex = instance.exports;
     if (!size()) { fail(); return; }
-    draw(motion.matches ? 360 : 90); // pre-warm so the first visible frame already has trails
+    if (root.classList.contains('coil-arrival') && window.Worker && !motion.matches) {
+      var worker, timeout, finished = false;
+      var width = innerWidth, height = innerHeight;
+      function finish(state) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeout);
+        if (worker) worker.terminate();
+        if (width !== innerWidth || height !== innerHeight || motion.matches) {
+          if (!size()) { fail(); return; }
+          state = null;
+        }
+        if (state && state.byteLength === ex.memory.buffer.byteLength) {
+          new Uint8Array(ex.memory.buffer).set(new Uint8Array(state));
+          ctx.putImageData(img, 0, 0);
+        } else draw(motion.matches ? 360 : 90);
+        activate();
+      }
+      try {
+        worker = new Worker('work/field-warm.js');
+        worker.onmessage = function (e) { finish(e.data); };
+        worker.onerror = function (e) { e.preventDefault(); finish(); };
+        timeout = setTimeout(finish, 3000);
+        worker.postMessage({module:module,params:params,steps:90});
+        return;
+      } catch (_) { finish(); return; }
+    }
+    draw(motion.matches ? 360 : 90);
+    activate();
+  }
+  function activate() {
     root.classList.add('wasm-on');
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (e) { visible = e[0].isIntersecting; update(); }, { threshold: 0 }).observe(hero);
@@ -76,7 +108,7 @@
           return fetch('hero.wasm').then(function (r) { return r.arrayBuffer(); }).then(function (b) { return WebAssembly.instantiate(b, {}); });
         })
       : req.then(function (r) { return r.arrayBuffer(); }).then(function (b) { return WebAssembly.instantiate(b, {}); });
-    go.then(function (res) { try { start(res.instance); } catch (e) { fail(); } }, fail);
+    go.then(function (res) { try { start(res.instance, res.module); } catch (e) { fail(); } }, fail);
   } catch (e) { fail(); }
 })();
 

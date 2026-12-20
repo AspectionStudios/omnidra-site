@@ -257,7 +257,7 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=6"/);
+  assert.match(html, /src="work\/coil\.js\?v=7"/);
   assert.match(html, /href="work\/coil\.css\?v=5"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
@@ -285,4 +285,24 @@ test('Celestial Coil high-resolution sheet matches the 4 × 4 pose grid', () => 
   assert.strictEqual(data.readUIntLE(27,3)+1,2304);
   assert.match(read('work/coil.js'), /saveData/);
   assert.match(read('work/coil.css'), /transform:var\(--coil-recoil,none\)/);
+});
+
+test('return-flight field warmup preserves the complete simulation state', () => {
+  const module = new WebAssembly.Module(fs.readFileSync(path.join(SITE, 'hero.wasm')));
+  let state;
+  const scope = {postMessage(value) { state = value; }};
+  require('node:vm').runInNewContext(read('work/field-warm.js'), {self: scope, WebAssembly});
+  for (const params of [[830,480,2200,12345],[400,800,900,77],[640,360,1500,98765]]) {
+    const a = new WebAssembly.Instance(module).exports;
+    const b = new WebAssembly.Instance(module).exports;
+    assert.ok(a.init(...params) && b.init(...params));
+    a.step(90);
+    scope.onmessage({data:{module,params,steps:90}});
+    new Uint8Array(b.memory.buffer).set(new Uint8Array(state));
+    for (const steps of [0,1,2,3,8,60]) {
+      a.step(steps);
+      b.step(steps);
+      assert.ok(Buffer.from(a.memory.buffer).equals(Buffer.from(b.memory.buffer)));
+    }
+  }
 });

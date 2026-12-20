@@ -27,7 +27,16 @@
   }
   // Request early only for a return flight. Keep the procedural path for cold caches.
   if(!link){
-    try{if(sessionStorage.getItem(key))warmScales()}catch{}
+    try{
+      const pending=JSON.parse(sessionStorage.getItem(key));
+      if(pending && Date.now()-pending.at<12000 && !reduce.matches){
+        warmScales();
+        head.src='/work/coil-rest.webp';
+        poses.src=atlasURL;
+        loadDetail();
+        for(const image of [poses,hd])if(image.src)image.decode?.().catch(()=>{});
+      }
+    }catch{}
   }
   function renderScales(W,H,N){
     const atlas=document.createElement('canvas');
@@ -93,7 +102,25 @@
   }
   // Each plume has a swept midrib and two independently shaded vanes.
   // Draw in local coordinates so the edge detail survives the lens pass.
+  // Fixed affine sample grids. Keep all dependent products in their original
+  // order and only tabulate the terms independent of pose and vane side.
+  let fanGrid;
+  function makeFanGrid(){
+    return Array.from({length:5},(_,k)=>{
+      const width=13.5-k*.85;
+      function grid(n,den){
+        const rows=[];
+        for(let i=0;i<n;i++){
+          const t=i/den,s=Math.sin(t*Math.PI);
+          rows.push({t,s,half:width*(s**.76)*(.48+t),next:Math.sin((t+.1)*Math.PI)});
+        }
+        return rows;
+      }
+      return {edge:grid(37,36),barbs:grid(48,49)};
+    });
+  }
   function fan(c,unit,p,impact,w,h){
+    fanGrid ??= makeFanGrid();
     const reach=Math.max(w*.94,h*.76);
     const magnify=unit/38+(reach/156-unit/38)*impact;
     c.scale(magnify,magnify);
@@ -103,9 +130,7 @@
       c.rotate(angle);
       const len=156-12*Math.abs(k);
       const bend=14*Math.sin(p*23+k*.26)-k*.7;
-      const width=13.5-Math.abs(k)*.85;
-      const mid=t=>bend*Math.sin(t*Math.PI)*t*1.8;
-      const half=t=>width*(Math.sin(Math.PI*t)**.76)*(.48+t);
+      const {edge,barbs}=fanGrid[Math.abs(k)];
       const color=c.createLinearGradient(0,0,-len,0);
       const streak=.45+.23*Math.sin(k*.83+p*46);
       for(const [u,tint] of [[0,'#0b2044'],[streak*.5,'#457eba'],[streak,'#ecffff'],
@@ -113,21 +138,21 @@
       for(const side of [-1,1]){
         c.beginPath();c.moveTo(3,0);
         for(let i=0;i<=36;i++){
-          const t=i/36;
-          c.lineTo(-len*t,mid(t)+side*half(t));
+          const {t,s,half}=edge[i];
+          c.lineTo(-len*t,bend*s*t*1.8+side*half);
         }
-        for(let i=36;i>=0;i--)c.lineTo(-len*i/36,mid(i/36));
+        for(let i=36;i>=0;i--)c.lineTo(-len*i/36,bend*edge[i].s*edge[i].t*1.8);
         c.closePath();c.fillStyle=color;c.fill();
         c.save();c.clip();
         if(side===1){c.fillStyle='#071d4996';c.fillRect(-len,-42,len+4,84)}
         if(impact>.03){
           c.lineWidth=.24;
           for(let i=1;i<48;i++){
-            const t=i/49;
+            const {t,s,half,next}=barbs[i],y=bend*s*t*1.8;
             c.strokeStyle=i%3?'#d6f6ff5e':'#103d766b';
-            c.beginPath();c.moveTo(-len*t,mid(t));
-            c.quadraticCurveTo(-len*(t+.07),mid(t)+side*half(t)*.85,
-              -len*(t+.2),mid(t+.1)+side*half(t)*1.45);
+            c.beginPath();c.moveTo(-len*t,y);
+            c.quadraticCurveTo(-len*(t+.07),y+side*half*.85,
+              -len*(t+.2),bend*next*(t+.1)*1.8+side*half*1.45);
             c.stroke();
           }
         }
@@ -259,7 +284,7 @@
       c.strokeStyle='#dcfbff';c.lineWidth=1.8;c.stroke();
     }
   }
-  function flight(start, outgoing=false) {
+  function flight(start, outgoing=false, ready=Promise.resolve()) {
     const canvas=document.createElement('canvas');
     canvas.id='omni-flight';canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d');
@@ -271,6 +296,15 @@
     document.documentElement.append(canvas);
     let paintScales;
     const unit=Math.min(43,Math.min(w,h)*.047);
+    const count=140;
+    const joints=Array.from({length:count+2},(_,i)=>{
+      const u=(i-1)/count;
+      return {u,taper:.075+.925*(1-u)**.71,tip:smooth((u-.78)/.22)};
+    });
+    const trail=Array.from({length:130},(_,j)=>({
+      u:j/130,r:unit*(.8+.95*Math.sin(47*j)**2),
+      tint:'rgba(139,211,255,'+((1-j/130)*.82)+')'
+    }));
     // Cubic spine in viewport coordinates. The last bend opens into a whip.
     const nodes=[
       [start.x,start.y],[start.x-.19,start.y-.035],[.035,.17],[.061,.53],
@@ -285,12 +319,31 @@
       const coord=j=>u*u*u*a[j]+3*u*u*t*b[j]+3*u*t*t*m[j]+t*t*t*e[j];
       return [coord(0)*w,coord(1)*h];
     }
-    const time=performance.now();
+    let time,previous,gate;
+    let recovered=0;
     let raf;
     function stop(){document.documentElement.style.removeProperty("--coil-recoil");cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
     addEventListener('pagehide',stop);
     function draw(now){
-      now=Math.max(now,time);
+      // A decoded-image callback can run after the timestamp of the next
+      // animation frame. Use one monotonic animation clock from reveal onward.
+      // The reveal and dragon share a clock. Recover a bounded amount
+      // of lost launch time if the browser stalls during the first paint.
+      if(time===undefined){
+        time=now;
+        if(gate && gate.playState==='running')gate.currentTime=0;
+      }
+      now=Math.max(now,previous??time);
+      if(gate && gate.playState==='running' && !document.hidden && recovered<600){
+        const gap=now-(previous??now);
+        if(gap>85 && now-time<duration && (now-time<duration*.32 || previous-time>=duration*.76)){
+          const lost=Math.min(gap-40,600-recovered);
+          time+=lost;
+          recovered+=lost;
+          gate.currentTime=now-time;
+        }
+      }
+      previous=now;
       const p=clamp((now-time)/duration);
       if(p===1 || reduce.matches){
         if(outgoing && !reduce.matches) {
@@ -309,18 +362,16 @@
       const attack=smooth((p-.747)/.076);
       const release=smooth((p-.825)/.075);
       const impact=attack*(1-release);
-      const count=140;
       const spine=[];
       for(let i=-1;i<=count;i++){
-        const u=i/count,v=s-u*length;
+        const {u,taper,tip}=joints[i+1],v=s-u*length;
         if(v<0) break;
         const [x,y]=point(v);
         // Perspective projection of a depth wave running down the spine.
         const z=.19*Math.sin(11*v-.67)+.14*smooth((v-.68)/.18);
         const depth=1/(1-z);
-        const size=unit*depth*(.075+.925*(1-u)**.71)*(.14+.86*smooth(v/.13));
+        const size=unit*depth*taper*(.14+.86*smooth(v/.13));
         const bank=Math.sin(15*v-5*p);
-        const tip=smooth((u-.78)/.22);
         const shift=impact*tip;
         spine.push({x:x+(x-w/2)*z*.18+shift*w*.08,
           y:y+(y-h/2)*z*.18-shift*h*.16,
@@ -357,10 +408,10 @@
       }
       c.globalCompositeOperation='lighter';
       for(let j=1;j<130;j++){
-        const u=j/130,v=s-length*u;
+        const {u,r,tint}=trail[j],v=s-length*u;
         if(v<0)continue;
-        const [x,y]=point(v),a=j*2.4+p*3,r=unit*(.8+.95*Math.sin(47*j)**2);
-        c.fillStyle='rgba(139,211,255,'+((1-u)*.82)+')';
+        const [x,y]=point(v),a=j*2.4+p*3;
+        c.fillStyle=tint;
         c.beginPath();c.arc(x+r*Math.cos(a),y+r*Math.sin(a),.55+j%4*.42,0,tau);c.fill();
       }
       if(spine.length===count+2){
@@ -407,13 +458,16 @@
       c.globalCompositeOperation='source-over';
       raf=requestAnimationFrame(draw);
     }
-    // Allow the warmed texture to decode before the first paint. Bound the
-    // wait to three 60 Hz frames, even offline or when the asset is missing.
-    const begin=()=>{if(canvas.isConnected)draw(performance.now())};
-    if(scaleMap.src && scaleMap.decode){
-      Promise.race([scaleMap.decode(),new Promise(resolve=>setTimeout(resolve,50))])
-        .then(begin,begin);
-    }else begin();
+    // Start on a frame boundary after reveal. Do not bake a full texture
+    // synchronously while its cached WebP is still being decoded.
+    const texture=scaleMap.src && scaleMap.decode
+      ? Promise.race([scaleMap.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,150))])
+      : Promise.resolve();
+    Promise.all([ready,texture]).then(()=>{
+      if(!canvas.isConnected)return;
+      if(!outgoing)gate=document.getAnimations?.().find(a=>a.animationName==='open-gate');
+      raf=requestAnimationFrame(draw);
+    },stop);
     return stop;
   }
 
@@ -508,12 +562,12 @@
     if(!start||Date.now()-start.at>12000||reduce.matches||!Number.isFinite(start.x)||!Number.isFinite(start.y)){
       vt.skipTransition();return;
     }
-    head.src='/work/coil-rest.webp';
-    poses.src=atlasURL;
-    loadDetail();
+    if(!head.src)head.src='/work/coil-rest.webp';
+    if(!poses.src)poses.src=atlasURL;
+    if(!hd.src)loadDetail();
     const root=document.documentElement;
     root.classList.add('coil-arrival');
-    const stop=flight(start);
+    const stop=flight(start,false,vt.ready);
     vt.finished.finally(()=>{stop?.();root.classList.remove('coil-arrival')});
   });
 })();
