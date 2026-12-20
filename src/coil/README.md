@@ -29,3 +29,5 @@ cp work/coil-hd.webp work/coil-rest.webp src/web/work/
 ```
 
 The small sheet stays available during decoding and when the browser requests reduced data. The fan uses vector paths for close-ups. Its lens crossing occurs at 81.8% of the flight and drives the transform on the incoming page. Reduced motion bypasses the flight.
+
+Run `python src/coil/scales.py` with Node and Pillow after changing the procedural scale renderer. It regenerates both copies of the lossless lighting sheet and verifies every RGBA byte. Cold or failed requests can still use the original shader.

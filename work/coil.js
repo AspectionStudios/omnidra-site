@@ -18,8 +18,18 @@
 
   // Bake curved, overlapping scale rows at different incident light angles.
   // Each texel sits on a cylindrical neck with a smaller enamel dome on top.
-  function scales() {
-    const W=96,H=216,N=24;
+  const scaleMap = new Image();
+  function warmScales(){
+    if(scaleMap.src || reduce.matches || window.motion185?.matches || navigator.connection?.saveData)return;
+    scaleMap.fetchPriority=link?'low':'high';
+    scaleMap.src='/work/coil-scales.webp';
+    scaleMap.decode?.().catch(()=>{});
+  }
+  // Request early only for a return flight. Keep the procedural path for cold caches.
+  if(!link){
+    try{if(sessionStorage.getItem(key))warmScales()}catch{}
+  }
+  function renderScales(W,H,N){
     const atlas=document.createElement('canvas');
     atlas.width=W*N;atlas.height=H;
     const ctx=atlas.getContext('2d'), pixels=ctx.createImageData(W*N,H);
@@ -54,6 +64,12 @@
       }
     }
     ctx.putImageData(pixels,0,0);
+    return atlas;
+  }
+  function scales() {
+    const W=96,H=216,N=24;
+    const atlas=scaleMap.naturalWidth===W*N && scaleMap.naturalHeight===H
+      ? scaleMap : renderScales(W,H,N);
     return (c,r,L,sun)=>{
       const width=Math.max(r*.96,L*2.82);
       const k=Math.round(clamp(.5+sun*.5)*(N-1));
@@ -253,7 +269,8 @@
     c.scale(dpr,dpr);
     c.imageSmoothingQuality="high";
     document.documentElement.append(canvas);
-    const paintScales=scales(),unit=Math.min(43,Math.min(w,h)*.047);
+    let paintScales;
+    const unit=Math.min(43,Math.min(w,h)*.047);
     // Cubic spine in viewport coordinates. The last bend opens into a whip.
     const nodes=[
       [start.x,start.y],[start.x-.19,start.y-.035],[.035,.17],[.061,.53],
@@ -268,11 +285,12 @@
       const coord=j=>u*u*u*a[j]+3*u*u*t*b[j]+3*u*t*t*m[j]+t*t*t*e[j];
       return [coord(0)*w,coord(1)*h];
     }
-    let time,raf;
+    const time=performance.now();
+    let raf;
     function stop(){document.documentElement.style.removeProperty("--coil-recoil");cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
     addEventListener('pagehide',stop);
     function draw(now){
-      time ??= now;
+      now=Math.max(now,time);
       const p=clamp((now-time)/duration);
       if(p===1 || reduce.matches){
         if(outgoing && !reduce.matches) {
@@ -330,6 +348,7 @@
         if(j===22||j===83)limb(c,r,p,1,j===83);
         if(j%3===0)fin(c,r,j,p,bank);
         const sun=.64*Math.cos(angle+.36)+.36*bank;
+        paintScales ??= scales();
         paintScales(c,r,L,sun);
         if(j===19||j===81)limb(c,r,p,-1,j===81);
 
@@ -388,7 +407,13 @@
       c.globalCompositeOperation='source-over';
       raf=requestAnimationFrame(draw);
     }
-    draw(performance.now());
+    // Allow the warmed texture to decode before the first paint. Bound the
+    // wait to three 60 Hz frames, even offline or when the asset is missing.
+    const begin=()=>{if(canvas.isConnected)draw(performance.now())};
+    if(scaleMap.src && scaleMap.decode){
+      Promise.race([scaleMap.decode(),new Promise(resolve=>setTimeout(resolve,50))])
+        .then(begin,begin);
+    }else begin();
     return stop;
   }
 
@@ -396,6 +421,7 @@
     head.src='/work/coil-rest.webp';
     poses.src=atlasURL;
     loadDetail();
+    if(!('onpagereveal' in window))warmScales();
     const portrait=document.createElement('canvas');
     portrait.width=192;portrait.height=144;portrait.setAttribute('aria-hidden','true');
     const brush=portrait.getContext('2d');
@@ -444,6 +470,7 @@
       if(e.viewTransition && leaving) link.style.opacity='0';
     });
     const warm=()=>{
+      warmScales();
       if(document.getElementById('warm-home'))return;
       const pre=document.createElement('link');
       pre.id='warm-home';pre.rel='prefetch';pre.href='/';document.head.append(pre);

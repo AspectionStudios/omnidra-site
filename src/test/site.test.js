@@ -257,7 +257,7 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=5"/);
+  assert.match(html, /src="work\/coil\.js\?v=6"/);
   assert.match(html, /href="work\/coil\.css\?v=5"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
