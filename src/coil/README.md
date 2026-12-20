@@ -50,10 +50,4 @@ Run `python3 src/coil/compare-flight.py --cache` to compare all 152 decoded fram
 
 Run `python3 src/coil/compare-reveal.py` with Chromium and Python Playwright to compare the reveal and recoil against the stylesheet from 58ea6f2. This uses a paused view transition over a high-contrast pattern at three viewport sizes. The canvas comparison alone cannot detect resampling of the underlying page.
 
-## On-device diagnostics
-
-Both Work and the plain `/bay-calendar/` URL show the Dragon test switch. It defaults to On. Toggle it Off to skip the report for this visit. Wait for the cache badge to say **Cache ready** or **Live**, then use the return link in the same tab. Click earlier to test a cold return. The home page consumes the one-time test flag from the existing session handoff. The report stays in memory and copies only on request.
-
-The report groups callback intervals by the starting pose. Launch covers the first 20%. Tail strike covers 75% through just before 90% of the motion. A cache hit means the renderer drew a prepared bitmap. A long interval can include browser scheduling and other work. These timings do not measure GPU presentation or identify a single cause. Clock adjustment measures time added by the existing stall recovery logic.
-
-Keep the Work link, calendar link, return URL, script versions and diagnostic release label in sync. Test the entire public route starting from the homepage and verify the report label. The return page restores the clean home URL without reloading.
+Keep the Work link, calendar link, return URL, and script versions in sync. Test the entire public route starting from the homepage and verify that the animation exits cleanly. The return page restores the clean home URL without reloading.
