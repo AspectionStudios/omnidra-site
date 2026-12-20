@@ -57,7 +57,11 @@
     const {w,h,dpr}=viewport();
     if(!start.cached||start.w!==w||start.h!==h||start.dpr!==dpr||!eligible())return;
     const slots=new Map();
-    let cache,closed=false,first=0;
+    // Build a lead before lens contact, then drain it. Keep the usual
+    // four playback slots and budget the extra decoded pixels by viewport.
+    const budget=(navigator.deviceMemory<=2?33:57)*1024*1024;
+    const extra=Math.max(0,Math.min(10,Math.floor(budget/(4*w*h*dpr*dpr))-4));
+    let cache,closed=false,first=0,lead=0,lastGrowth=0;
     function clear(){
       closed=true;
       for(const image of slots.values())image?.close();
@@ -83,7 +87,14 @@
       first=i;
       if(!cache)return;
       for(const [j,image] of slots)if(j<i){image?.close();slots.delete(j)}
-      for(let j=i;j<Math.min(frames,i+4);j++)if(!slots.has(j))read(j);
+      // Grow the window one slot at a time. A late frame gets a longer
+      // runway too, avoiding a cycle of expensive live draws and late reads.
+      if(i>=24 && i<120 && lead<extra && i-lastGrowth>=7){
+        lead++;
+        lastGrowth=i;
+      }
+      const end=Math.min(frames,i+4+lead,Math.max(i+4,130));
+      for(let j=i;j<end;j++)if(!slots.has(j))read(j);
       return slots.get(i);
     }
     const name=cacheName(start);

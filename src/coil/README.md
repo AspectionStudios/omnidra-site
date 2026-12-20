@@ -42,6 +42,8 @@ The tail uses manual loop-invariant code motion on the affine side and sample lo
 
 ## Return animation cache
 
-On eligible desktop viewports, the calendar prepares 152 transparent PNGs during idle time using the live renderer. Cache Storage holds one sequence per origin, capped at 128 MiB of PNG data. The home page reads up to four frames ahead and renders live whenever a bitmap is unavailable. Navigation never waits for preparation.
+On eligible desktop viewports, the calendar prepares 152 transparent PNGs during idle time using the live renderer. Cache Storage holds one sequence per origin, capped at 128 MiB of PNG data. The home page starts with a four-frame window and adds one slot every seven frames up to ten extra slots. At lens contact it drains this lead back to four slots. The target for resident RGBA pixels is 57 MiB, reduced to 33 MiB on devices reporting at most 2 GiB of memory, with a minimum of four slots. Missing frames render live. Navigation never waits for preparation.
 
 When changing flight geometry, textures or timing, bump the frame cache version in both copies of coil.js and update the script URLs on both pages. Test an immediate click, a return after preparation, and a viewport resize before clicking. In each case the home page should release the flight canvas and finish the transition.
+
+Run `python3 src/coil/compare-flight.py --cache` to compare all 152 decoded frames against the reference renderer at 1366 × 768 in Chromium.

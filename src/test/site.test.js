@@ -257,7 +257,7 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=8"/);
+  assert.match(html, /src="work\/coil\.js\?v=9"/);
   assert.match(html, /href="work\/coil\.css\?v=5"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
@@ -304,5 +304,43 @@ test('return-flight field warmup preserves the complete simulation state', () =>
       b.step(steps);
       assert.ok(Buffer.from(a.memory.buffer).equals(Buffer.from(b.memory.buffer)));
     }
+  }
+});
+
+test('dragon playback preloads contact in budget, preserves order and closes bitmaps', async () => {
+  const source = read('work/coil.js');
+  const body = source.slice(source.indexOf('const frames=152'), source.indexOf('function prepare(link)'));
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  for (const [w,h,memory,capacity] of [[1366,768,4,14],[1366,768,2,8],[1920,1080,2,4]]) {
+    const live = new Set();
+    const reads = new Map();
+    let now = 0;
+    const cache = {match: async url => {
+      const id = Number(url.split('/').pop());
+      reads.set(id,now);
+      return {blob: async () => id};
+    }};
+    const playback = require('node:vm').runInNewContext(body+'\nplayback', {
+      innerWidth:w, innerHeight:h, devicePixelRatio:1, isSecureContext:true,
+      window:{caches:{},createImageBitmap:true}, navigator:{deviceMemory:memory},
+      location:{origin:'https://example.org'}, reduce:{matches:false},
+      caches:{has:async () => true, open:async () => cache},
+      createImageBitmap:async id => {
+        live.add(id);
+        return {width:w,height:h,id,close:() => live.delete(id)};
+      }
+    });
+    const player = playback({cached:true,w,h,dpr:1});
+    await tick();
+    for (;now<152;now++) {
+      assert.equal(player.at(now).id,now);
+      await tick();
+      assert.ok(live.size<=capacity);
+    }
+    assert.equal(reads.size,152);
+    if(capacity===14)for(let id=120;id<130;id++)assert.ok(reads.get(id)<=id-13);
+    assert.ok(capacity>4 ? reads.get(124)<121 : reads.get(124)===121);
+    player.clear();
+    assert.equal(live.size,0);
   }
 });

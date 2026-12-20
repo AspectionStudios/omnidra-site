@@ -1,4 +1,5 @@
 """Run from repository root with Python Playwright, Chromium and baseline b099109."""
+import sys
 import shutil
 import subprocess
 from pathlib import Path
@@ -64,5 +65,39 @@ with sync_playwright() as w:
           }
           return total+' identical RGBA bytes'
         }"""))
+        if width == 1366 and '--cache' in sys.argv:
+            page.evaluate(candidate.replace('  if(link){', """
+              window.bake=bake;
+              window.replay=playback;
+              head.src='/work/coil-rest.webp';
+              poses.src=atlasURL;
+              loadDetail();
+              return;
+              if(link){"""))
+            print(page.evaluate("""async()=>{
+              const start={w:1366,h:768,dpr:1,x:.43,y:.05,cached:true};
+              if(!await bake(start,new AbortController().signal,()=>false))
+                throw Error('Failed to prepare frames');
+              const stream=replay(start),target=document.createElement('canvas');
+              target.width=start.w;
+              target.height=start.h;
+              const g=target.getContext('2d');
+              const pixels=c=>c.getImageData(0,0,start.w,start.h).data;
+              for(let i=0;i<152;i++){
+                let image=stream.at(i);
+                for(let wait=0;!image && wait<100;wait++){
+                  await new Promise(done=>setTimeout(done,10));
+                  image=stream.at(i);
+                }
+                if(!image)throw Error('Missing frame '+i);
+                g.clearRect(0,0,start.w,start.h);
+                g.drawImage(image,0,0);
+                const a=pixels(draw0(i/152).getContext('2d')),b=pixels(g);
+                for(let j=0;j<a.length;j++)
+                  if(a[j]!==b[j])throw Error('cache frame '+i+' byte '+j);
+              }
+              stream.clear();
+              return '152 cached frames matched the reference';
+            }"""))
         page.close()
     browser.close()
