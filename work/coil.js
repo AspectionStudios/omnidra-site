@@ -59,13 +59,14 @@
   }
 
   function report(run){
-    const lines=['Omnidra / Dragon flight',run.size,'Cache at launch · '+run.state];
+    const summary=[];
+    const lines=['Omnidra / Dragon flight · D12',run.size,'Cache at launch · '+run.state];
     if(run.note)lines.push(run.note);
     const rows=run.rows;
     if(rows.length){
       const gaps=rows.slice(1).map((r,i)=>({...rows[i],gap:r.t-rows[i].t}));
       const ms=n=>n.toFixed(1)+' ms';
-      for(const [label,from,to] of [['Full flight',0,1],['Tail strike',.75,.90],['Recoil & exit',.90,1]]){
+      for(const [label,from,to] of [['Full flight',0,1],['Launch',0,.20],['Tail strike',.75,.90],['Recoil & exit',.90,1]]){
         const group=gaps.filter(r=>r.p>=from&&r.p<to);
         lines.push('',label);
         if(!group.length){lines.push('No complete intervals');continue}
@@ -74,6 +75,7 @@
         const median=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
         const worst=group.reduce((a,b)=>a.gap>b.gap?a:b);
         const hits=group.filter(r=>r.hit).length;
+        summary.push([label,hits+'/'+group.length,median.toFixed(1),worst.gap.toFixed(1),group.filter(r=>r.gap>=50).length]);
         lines.push(hits+'/'+group.length+' cached · '+(group.length-hits)+' live',
           'Median '+ms(median)+' · worst '+ms(worst.gap),
           'Gaps ≥50 ms · '+group.filter(r=>r.gap>=50).length+' · worst after '+(worst.hit?'cache':'live draw')+' at '+(worst.p*100).toFixed(1)+'%');
@@ -84,23 +86,39 @@
     }
     const box=document.createElement('dialog');
     box.id='coil-report';
-    const add=(tag,text)=>{
+    const add=(tag,text,parent=box)=>{
       const node=document.createElement(tag);
       node.textContent=text;
-      box.append(node);
+      parent.append(node);
       return node;
     };
-    add('small','OMNIDRA  /  LOCAL DIAGNOSTICS');
+    add('small','OMNIDRA  /  LOCAL DIAGNOSTICS  ·  D12');
     add('h2','Dragon flight').id='coil-title';
     box.setAttribute('aria-labelledby','coil-title');
-    add('p','Frame gaps measure browser animation callbacks. Results stay on this device.');
-    const data=add('pre',lines.slice(1).join('\n'));
+    add('p',run.size+' · '+run.state);
+    if(summary.length){
+      const table=add('table','');
+      table.setAttribute('aria-label','Animation callback gaps in milliseconds');
+      const header=add('tr','',add('thead','',table));
+      for(const label of ['Phase','Cached','Median','Worst','≥50 ms'])add('th',label,header);
+      const body=add('tbody','',table);
+      for(const values of summary){
+        const row=add('tr','',body);
+        values.forEach((v,i)=>add(i?'td':'th',v,row));
+      }
+      add('p','Callback gaps in ms · Results stay on this device.');
+    }
+    if(run.note)add('p',run.note);
+    const details=add('details','');
+    add('summary','Full timing report',details);
+    const data=add('pre',lines.join('\n'),details);
     data.tabIndex=0;
     const copy=add('button','Copy report');
     copy.autofocus=true;
     copy.onclick=async()=>{
       try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='Copied'}
       catch{
+        details.open=true;
         const range=document.createRange();
         range.selectNodeContents(data);
         const selection=getSelection();
@@ -109,7 +127,7 @@
       }
     };
     const again=add('a','Test again');
-    again.href='/bay-calendar/?coil=diagnose&v=11';
+    again.href='/bay-calendar/?coil=diagnose&v=12';
     add('button','Close').onclick=()=>box.close();
     box.onclose=()=>box.remove();
     document.body.append(box);
@@ -135,11 +153,11 @@
     const {w,h,dpr}=viewport();
     if(!start.cached||start.w!==w||start.h!==h||start.dpr!==dpr||!eligible())return;
     const slots=new Map();
-    // Build a lead before lens contact, then drain it. Keep the usual
-    // four playback slots and budget the extra decoded pixels by viewport.
+    // Decode a small launch reserve while the destination is being revealed.
+    // Keep it through the exit. Account for all slots in the same pixel budget.
     const budget=(navigator.deviceMemory<=2?33:57)*1024*1024;
     const extra=Math.max(0,Math.min(10,Math.floor(budget/(4*w*h*dpr*dpr))-4));
-    let cache,closed=false,first=0,lead=0,lastGrowth=0;
+    let cache,closed=false,first=0,lead=Math.min(extra,4),lastGrowth=0;
     function clear(){
       closed=true;
       for(const image of slots.values())image?.close();
@@ -171,7 +189,7 @@
         lead++;
         lastGrowth=i;
       }
-      const end=Math.min(frames,i+4+lead,Math.max(i+4,130));
+      const end=Math.min(frames,i+4+lead);
       for(let j=i;j<end;j++)if(!slots.has(j))read(j);
       return slots.get(i);
     }
@@ -840,7 +858,7 @@
       warmScales();
       if(document.getElementById('warm-home'))return;
       const pre=document.createElement('link');
-      pre.id='warm-home';pre.rel='prefetch';pre.href='/';document.head.append(pre);
+      pre.id='warm-home';pre.rel='prefetch';pre.href=link.href;document.head.append(pre);
     };
     link.addEventListener('pointerenter',warm);
     link.addEventListener('focus',warm);
@@ -858,6 +876,13 @@
       flight(start,true);
     });
     return;
+  }
+  // A release-specific return URL fetches the matching player even if an older
+  // homepage is cached. Restore the public URL without another navigation.
+  if(location.search==='?flight=12'){
+    addEventListener('pageshow',()=>{
+      if(location.search==='?flight=12')history.replaceState(history.state,'','/'+location.hash);
+    },{once:true});
   }
   // The flight is one-way. Ordinary and history navigations stay native.
   addEventListener('pageswap',e=>{

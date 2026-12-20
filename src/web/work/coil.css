@@ -93,3 +93,18 @@ html.calm185 #omni-coil :is(svg,img){transition:none}
 }
 #coil-report button:first-of-type {background:#8be7ff;color:#06101f}
 #coil-report :is(button,a):hover {border-color:white}
+#coil-report {width:min(570px,95vw);max-height:94dvh;padding:clamp(14px,3vw,24px)}
+#coil-report table {
+  border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;
+  font-size:clamp(11px,2.65vw,14px);margin:16px 0 10px;
+}
+#coil-report :is(td,th) {padding:9px 3px;text-align:right;border-bottom:1px solid #233954}
+#coil-report th:first-child {text-align:left}
+#coil-report thead {color:#9bb8d4}
+#coil-report tbody tr:first-child {color:#90eaff;background:#112338}
+#coil-report details {margin:12px 0}
+#coil-report summary {cursor:pointer;color:#8be7ff}
+@media(max-width:440px){
+  #coil-report :is(button,a){padding:8px 7px;margin-right:3px;font-size:12px}
+  #coil-report :is(td,th){padding:7px 1px}
+}
