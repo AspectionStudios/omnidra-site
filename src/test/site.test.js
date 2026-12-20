@@ -257,16 +257,18 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=4"/);
-  assert.match(html, /href="work\/coil\.css\?v=4"/);
+  assert.match(html, /src="work\/coil\.js\?v=5"/);
+  assert.match(html, /href="work\/coil\.css\?v=5"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
   assert.match(coil, /pagereveal/);
   assert.match(read('work/coil.css'), /view-transition-name:flight/);
-  assert.match(read('work/long.svg'), /<svg /);
+  assert.doesNotMatch(coil, /long\.svg/);
+  assert.match(coil, /coil-rest\.webp/);
+  assert.ok(fs.statSync(path.join(SITE, 'work/coil-rest.webp')).size < 24000);
 });
 
-test('Celestial Coil loads its local pose sheet and keeps the vector fallback', () => {
+test('Celestial Coil loads its local pose sheet and keeps the matching resting pose', () => {
   const js = read('work/coil.js');
   const asset = fs.readFileSync(path.join(SITE, 'work/coil-poses.webp'));
   assert.strictEqual(asset.toString('ascii', 8, 12), 'WEBP');

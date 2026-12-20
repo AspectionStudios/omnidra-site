@@ -8,7 +8,7 @@ python3 src/coil/pack.py /tmp/coil-poses work/coil-poses.webp
 cp work/coil-poses.webp src/web/work/
 ```
 
-The page draws neighboring poses into a canvas, using the existing SVG while the sheet loads. Both pages load the pose sheet only for the calendar or a return flight. The rest of the dragon follows a cubic spine. A two-link analytic solver places each wrist, with offset phases for opposite feet.
+The page draws neighboring poses into a canvas, using the first Blender pose while the sheet loads. Both pages load the pose sheet only for the calendar or a return flight. The rest of the dragon follows a cubic spine. A two-link analytic solver places each wrist, with offset phases for opposite feet.
 
 ## Rendering references
 
@@ -24,7 +24,8 @@ Generate the optional 768 × 576 poses with four times the base pixel count usin
 ```sh
 blender -b --factory-startup -t 2 -P src/coil/sculpt.py -- /tmp/coil-detail hd
 python3 src/coil/pack.py /tmp/coil-detail work/coil-hd.webp hd
-cp work/coil-hd.webp src/web/work/
+convert work/coil-hd.webp -crop 768x576+0+0 +repage -resize 192x144 -quality 95 work/coil-rest.webp
+cp work/coil-hd.webp work/coil-rest.webp src/web/work/
 ```
 
 The small sheet stays available during decoding and when the browser requests reduced data. The fan uses vector paths for close-ups. Its lens crossing occurs at 81.8% of the flight and drives the transform on the incoming page. Reduced motion bypasses the flight.

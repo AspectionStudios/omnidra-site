@@ -2,9 +2,7 @@
 #omni-coil{display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 206px;height:54px;margin:auto;isolation:isolate;text-decoration:none;color:#e6f5ff;font:15px Georgia,serif;letter-spacing:.025em;text-shadow:0 1px 4px #000;outline-offset:4px;border-radius:50%}
 #omni-coil:focus-visible{outline:2px solid #87dfff}
 #omni-coil svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:-1;transition:transform .55s ease,filter .55s}
-#omni-coil img{position:absolute;left:-4px;top:-3px;width:49px;transform:scaleX(-1) rotate(-9deg);transition:transform .55s}
 #omni-coil:hover svg,#omni-coil:focus-visible svg{transform:rotate(-4deg) scale(1.035);filter:drop-shadow(0 0 7px #60bbff8c)}
-#omni-coil:hover img,#omni-coil:focus-visible img{transform:translate(-5px,6px) scaleX(-1) rotate(8deg)}
 #omni-coil .pearl{transform-origin:115px 30px;animation:pearl 4s ease-in-out infinite alternate}
 @keyframes pearl{to{transform:rotate(-6deg);filter:drop-shadow(0 0 3px #5be4ff)}}
 @media(max-width:960px){
@@ -30,9 +28,6 @@
  76%,100%{clip-path:circle(73% at 50% 50%)}
 }
 #omni-coil{padding-left:10px;box-sizing:border-box}
-@media(max-width:960px){
- #omni-coil img{width:43px}
-}
 @media(max-width:380px){
  body .container>header:has(#omni-coil) .brand{font-size:14px;gap:3px}
  body .container>header:has(#omni-coil) .brand small{display:none}
@@ -42,26 +37,18 @@
 html.calm185 #omni-coil .pearl{animation:none}
 html.calm185 #omni-coil :is(svg,img){transition:none}
 #omni-coil{perspective:500px}
-#omni-coil img{filter:drop-shadow(0 2px 3px #010815) drop-shadow(0 0 4px #88c8ff55)}
 #omni-coil .gleam{opacity:0}
 @media(prefers-reduced-motion:no-preference){
  html:not(.calm185) #omni-coil .gleam{animation:coil-glint 5.2s ease-in-out infinite}
  html:not(.calm185) #omni-coil:is(:hover,:focus-visible) svg{transform:rotateX(12deg) rotateY(-8deg) rotate(-3deg) scale(1.04)}
- html:not(.calm185) #omni-coil:is(:hover,:focus-visible) img{transform:translate(-8px,4px) scaleX(-1.13) scaleY(1.13) rotate(6deg)}
 }
 @keyframes coil-glint{0%{stroke-dashoffset:0;opacity:0}12%,48%{opacity:.95}62%,100%{stroke-dashoffset:-440;opacity:0}}
-#omni-coil::before{content:"";position:absolute;left:17px;top:11px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 4px 1px #49efff,0 0 8px 2px #3984ff;z-index:1;pointer-events:none;transition:transform .55s}
-@media(max-width:960px){#omni-coil::before{left:14px;top:9px}}
-@media(prefers-reduced-motion:no-preference){
- html:not(.calm185) #omni-coil:is(:hover,:focus-visible)::before{transform:translate(-9px,6px)}
-}
 #omni-coil.sculpted img{visibility:hidden}
-#omni-coil.sculpted::before{display:none}
-#omni-coil canvas{position:absolute;inset:-6px auto auto -10px;width:57px;height:auto;pointer-events:none;transform:scaleX(-1) rotate(-12deg);filter:drop-shadow(0 2px 2px #06152c) drop-shadow(0 0 3px #59b4fc75)}
-@media(max-width:960px){#omni-coil canvas{width:52px}}
+#omni-coil :is(img,canvas){position:absolute;inset:-6px auto auto -10px;width:57px;height:auto;pointer-events:none;transform:scaleX(-1) rotate(-12deg);filter:drop-shadow(0 2px 2px #06152c) drop-shadow(0 0 3px #59b4fc75)}
+@media(max-width:960px){#omni-coil :is(img,canvas){width:52px}}
 @media(prefers-reduced-motion:no-preference){
- html:not(.calm185) #omni-coil canvas{transition:transform .35s ease}
- html:not(.calm185) #omni-coil:is(:hover,:focus-visible) canvas{transform:translate(-7px,6px) scale(-1.17,1.17) rotate(4deg)}
+ html:not(.calm185) #omni-coil :is(img,canvas){transition:transform .35s ease}
+ html:not(.calm185) #omni-coil:is(:hover,:focus-visible) :is(img,canvas){transform:translate(-7px,6px) scale(-1.17,1.17) rotate(4deg)}
  html:not(.calm185) #omni-coil:is(:hover,:focus-visible) svg{transform:rotateX(var(--coil-y,8deg)) rotateY(var(--coil-x,-6deg)) scale(1.05);transition-duration:.18s}
  html:not(.calm185) #omni-coil .pearl{translate:var(--gem-x,0) 0;transition:translate .2s}
 }

@@ -226,11 +226,11 @@
     }
     c.rotate(.068*Math.sin(23*p));
     c.transform(1,bank*.08,0,1-.14*bank*bank,0,0);
-    const turn=.5-.5*Math.cos(20*p+.25);
+    const turn=poses.naturalWidth ? .5-.5*Math.cos(20*p+.25) : 0;
     if(poses.naturalWidth)pose(c,turn);
-    else c.drawImage(head,-128,-116,320,220);
+    else c.drawImage(head,-187.5,-154.625,375,281.25);
     c.save();
-    if(poses.naturalWidth)c.translate(-turn*33,14-turn*26);
+    c.translate(-turn*33,14-turn*26);
     const light=c.createRadialGradient(45,-22,0,45,-22,18);
     light.addColorStop(0,'#ebffff');light.addColorStop(.24,'#5effff9c');light.addColorStop(1,'#187bff00');
     c.fillStyle=light;c.fillRect(27,-40,36,36);
@@ -333,7 +333,7 @@
         paintScales(c,r,L,sun);
         if(j===19||j===81)limb(c,r,p,-1,j===81);
 
-        if(j===1&&head.naturalWidth)face(c,r,unit,p,bank);
+        if(j===1&&(head.naturalWidth||poses.naturalWidth))face(c,r,unit,p,bank);
         c.restore();
       }
       c.globalCompositeOperation='lighter';
@@ -393,7 +393,7 @@
   }
 
   if(link){
-    head.src='/work/long.svg?v=2';
+    head.src='/work/coil-rest.webp';
     poses.src=atlasURL;
     loadDetail();
     const portrait=document.createElement('canvas');
@@ -417,7 +417,10 @@
       if(!request)request=requestAnimationFrame(portraitFrame);
     }
     if(brush)poses.decode().then(()=>{
-      link.append(portrait);link.classList.add('sculpted');aim(0);
+      // Paint before hiding the matching still, even on the first animation frame.
+      portraitFrame(performance.now());
+      link.append(portrait);
+      link.classList.add('sculpted');
     }).catch(()=>{});
     link.addEventListener('pointermove',e=>{
       if(still())return;
@@ -478,7 +481,7 @@
     if(!start||Date.now()-start.at>12000||reduce.matches||!Number.isFinite(start.x)||!Number.isFinite(start.y)){
       vt.skipTransition();return;
     }
-    head.src='/work/long.svg?v=2';
+    head.src='/work/coil-rest.webp';
     poses.src=atlasURL;
     loadDetail();
     const root=document.documentElement;
