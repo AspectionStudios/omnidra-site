@@ -47,3 +47,11 @@ On eligible desktop viewports, the calendar prepares 152 transparent PNGs during
 When changing flight geometry, textures or timing, bump the frame cache version in both copies of coil.js and update the script URLs on both pages. Test an immediate click, a return after preparation, and a viewport resize before clicking. In each case the home page should release the flight canvas and finish the transition.
 
 Run `python3 src/coil/compare-flight.py --cache` to compare all 152 decoded frames against the reference renderer at 1366 × 768 in Chromium.
+
+Run `python3 src/coil/compare-reveal.py` with Chromium and Python Playwright to compare the reveal and recoil against the stylesheet from 58ea6f2. This uses a paused view transition over a high-contrast pattern at three viewport sizes. The canvas comparison alone cannot detect resampling of the underlying page.
+
+## On-device diagnostics
+
+Open `/bay-calendar/?coil=diagnose` in Chrome. Wait for the cache badge to say **Cache ready** or **Live**, then use the return link in the same tab. Click earlier to test a cold return. The home page consumes the one-time opt-in from the existing session handoff. The report stays in memory and copies only on request.
+
+The report groups callback intervals by the starting pose. Tail strike covers 75% through just before 90% of the motion. A cache hit means the renderer drew a prepared bitmap. A long interval can include browser scheduling and other work. These timings do not measure GPU presentation or identify a single cause. Clock adjustment measures time added by the existing stall recovery logic.

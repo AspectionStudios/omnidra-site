@@ -257,8 +257,8 @@ test('security.txt is present, contactable, and not expired', () => {
 
 test('Celestial Coil uses local artwork and respects motion settings', () => {
   const coil = read('work/coil.js');
-  assert.match(html, /src="work\/coil\.js\?v=9"/);
-  assert.match(html, /href="work\/coil\.css\?v=5"/);
+  assert.match(html, /src="work\/coil\.js\?v=10"/);
+  assert.match(html, /href="work\/coil\.css\?v=6"/);
   assert.match(coil, /prefers-reduced-motion/);
   assert.match(coil, /motion185/);
   assert.match(coil, /pagereveal/);
@@ -343,4 +343,31 @@ test('dragon playback preloads contact in budget, preserves order and closes bit
     player.clear();
     assert.equal(live.size,0);
   }
+});
+
+test('local flight diagnostics require the calendar opt-in and group callback gaps by pose', () => {
+  const source = read('work/coil.js');
+  const code = source.slice(source.indexOf('const diagnostic='), source.indexOf('const frames=152'));
+  const vm = require('node:vm');
+  const nodes = {};
+  function load(search,link) {
+    return vm.runInNewContext(code+'\n({diagnostic,report})', {
+      URLSearchParams, location:{search}, link,
+      document:{
+        createElement:tag => nodes[tag]={append(){},setAttribute(){},showModal(){}},
+        body:{append(){}}
+      }
+    });
+  }
+  assert.ok(!load('',true).diagnostic);
+  assert.ok(!load('?coil=diagnose',null).diagnostic);
+  const opt=load('?coil=diagnose',true);
+  assert.ok(opt.diagnostic);
+  opt.report({size:'test',state:'Cache ready',recovered:0,rows:[
+    {p:0,t:0,hit:true},{p:.75,t:20,hit:false},{p:.82,t:90,hit:true},
+    {p:.9,t:120,hit:true},{p:1,t:140}
+  ]});
+  assert.match(nodes.pre.textContent,/Full flight\n3\/4 cached · 1 live/);
+  assert.match(nodes.pre.textContent,/Tail strike\n1\/2 cached · 1 live\nMedian 50.0 ms · worst 70.0 ms/);
+  assert.match(nodes.pre.textContent,/Gaps ≥50 ms · 1 · worst after live draw at 75.0%/);
 });

@@ -38,6 +38,80 @@
       }
     }catch{}
   }
+  // Only the explicit test link arms a single navigation. Measurements stay
+  // in the destination document and never enter storage or a network request.
+  const diagnostic=link && new URLSearchParams(location.search).get('coil')==='diagnose';
+  let badge,cacheState='Checking cache';
+  function status(label){
+    if(!diagnostic)return;
+    cacheState=label;
+    if(!badge){
+      badge=document.createElement('div');
+      badge.id='coil-status';
+      badge.setAttribute('role','status');
+      document.body.append(badge);
+    }
+    badge.textContent='Dragon test · '+label;
+  }
+
+  function report(run){
+    const lines=['Omnidra / Dragon flight',run.size,'Cache at launch · '+run.state];
+    if(run.note)lines.push(run.note);
+    const rows=run.rows;
+    if(rows.length){
+      const gaps=rows.slice(1).map((r,i)=>({...rows[i],gap:r.t-rows[i].t}));
+      const ms=n=>n.toFixed(1)+' ms';
+      for(const [label,from,to] of [['Full flight',0,1],['Tail strike',.75,.90],['Recoil & exit',.90,1]]){
+        const group=gaps.filter(r=>r.p>=from&&r.p<to);
+        lines.push('',label);
+        if(!group.length){lines.push('No complete intervals');continue}
+        const sorted=group.map(r=>r.gap).sort((a,b)=>a-b);
+        const mid=Math.floor(sorted.length/2);
+        const median=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+        const worst=group.reduce((a,b)=>a.gap>b.gap?a:b);
+        const hits=group.filter(r=>r.hit).length;
+        lines.push(hits+'/'+group.length+' cached · '+(group.length-hits)+' live',
+          'Median '+ms(median)+' · worst '+ms(worst.gap),
+          'Gaps ≥50 ms · '+group.filter(r=>r.gap>=50).length+' · worst after '+(worst.hit?'cache':'live draw')+' at '+(worst.p*100).toFixed(1)+'%');
+      }
+      lines.push('','Clock adjustment · '+ms(run.recovered));
+      if(run.hidden)lines.push('Tab hidden during flight. Repeat in foreground.');
+      if(run.resized)lines.push('Window changed size during flight.');
+    }
+    const box=document.createElement('dialog');
+    box.id='coil-report';
+    const add=(tag,text)=>{
+      const node=document.createElement(tag);
+      node.textContent=text;
+      box.append(node);
+      return node;
+    };
+    add('small','OMNIDRA  /  LOCAL DIAGNOSTICS');
+    add('h2','Dragon flight').id='coil-title';
+    box.setAttribute('aria-labelledby','coil-title');
+    add('p','Frame gaps measure browser animation callbacks. Results stay on this device.');
+    const data=add('pre',lines.slice(1).join('\n'));
+    data.tabIndex=0;
+    const copy=add('button','Copy report');
+    copy.autofocus=true;
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='Copied'}
+      catch{
+        const range=document.createRange();
+        range.selectNodeContents(data);
+        const selection=getSelection();
+        selection.removeAllRanges();selection.addRange(range);
+        copy.textContent='Selected · copy manually';
+      }
+    };
+    const again=add('a','Test again');
+    again.href='/bay-calendar/?coil=diagnose';
+    add('button','Close').onclick=()=>box.close();
+    box.onclose=()=>box.remove();
+    document.body.append(box);
+    box.showModal();
+  }
+
   // One origin-local, versioned sequence. PNG keeps transparent edges exact.
   const frames=152, prefix='omnidra-coil-frames-', version='8';
   const cacheName=s=>prefix+[version,s.w,s.h,s.dpr,s.x,s.y].join('-');
@@ -121,13 +195,19 @@
     }
     function plan(){
       cancel();
+      status(reduce.matches||window.motion185?.matches?'Motion disabled':
+        navigator.connection?.saveData?'Live · data saver':'Live · cache unavailable');
       if(!eligible()||document.hidden||!navigator.locks||!window.requestIdleCallback||
          !('onpagereveal' in window)||!CSS.supports('view-transition-name: coil'))return;
+      status('Checking cache');
       timer=setTimeout(()=>{idle=requestIdleCallback(begin)},500);
     }
     function begin(){
       const size=viewport(),{w,h,dpr}=size;
-      if(!eligible()||document.hidden||w*h*dpr*dpr>2100000||w<800)return;
+      if(!eligible()||document.hidden)return;
+      if(w*h*dpr*dpr>2100000)return status('Live · over 2.1 MP');
+      if(w<800)return status('Live · narrow window');
+      status('Live · launch position unavailable');
       const img=link.querySelector('img'),r=img.getBoundingClientRect();
       // Target the fully hovered head, independent of its current CSS tween.
       const transform=new DOMMatrix(getComputedStyle(img).transform);
@@ -137,9 +217,12 @@
       if(!r.width||!r.height||x<0||x>1||y<0||y>1)return;
       session=new AbortController();
       const {signal}=session;
+      status('Preparing cache');
       bake(start,signal,()=>performance.now()-lastInput<450).then(ok=>{
-        if(ok&&!signal.aborted)prepared=start;
-      }).catch(()=>{}); // Cache storage and quota can be denied.
+        if(signal.aborted)return;
+        if(ok)prepared=start;
+        status(ok?'Cache ready':'Live · cache incomplete');
+      }).catch(()=>{if(!signal.aborted)status('Live · cache unavailable')}); // Cache storage and quota can be denied.
     }
     addEventListener('pagehide',cancel);
     addEventListener('pageshow',plan);
@@ -150,12 +233,18 @@
     plan();
     return start=>{
       cancel();
+      if(diagnostic){
+        start.test=true;
+        start.state=cacheState;
+        badge?.remove();badge=null;
+      }
       if(!prepared||!eligible())return;
       const {w,h,dpr}=viewport();
       if(prepared.w===w&&prepared.h===h&&prepared.dpr===dpr&&
          Math.hypot((prepared.x-start.x)*w,(prepared.y-start.y)*h)<10){
         Object.assign(start,prepared,{cached:true});
-      }
+        if(diagnostic)start.state='Cache ready';
+      }else if(diagnostic)start.state='Live · launch position or size changed';
     };
   }
 
@@ -212,6 +301,7 @@
         bytes+=blob.size;
         if(bytes>limit){await caches.delete(name);return false}
         await cache.put(key,new Response(blob));
+        if(diagnostic&&!signal.aborted&&(i+1)%20===0)status('Preparing cache · '+(i+1)+'/'+frames);
         await new Promise(resolve=>setTimeout(resolve,16));
       }
       return true;
@@ -506,10 +596,24 @@
     }
     if(baking)return p=>{paint(p);return canvas};
     const replay=!outgoing?playback(start):null;
+    const run=start.run;
+    if(run){
+      document.addEventListener('visibilitychange',markVisibility);
+      run.size=w+' × '+h+' CSS · '+canvas.width+' × '+canvas.height+' render';
+      if(start.cached&&!replay)run.note='Live · destination size or eligibility changed';
+    }
     let time,previous,gate;
     let recovered=0;
     let raf;
-    function stop(){replay?.clear();document.documentElement.style.removeProperty("--coil-recoil");cancelAnimationFrame(raf);canvas.remove();removeEventListener('pagehide',stop)}
+    function markVisibility(){run.hidden ||= document.hidden}
+    function stop(){
+      if(run)document.removeEventListener('visibilitychange',markVisibility);
+      replay?.clear();
+      document.documentElement.style.removeProperty('--coil-recoil');
+      cancelAnimationFrame(raf);
+      canvas.remove();
+      removeEventListener('pagehide',stop);
+    }
     addEventListener('pagehide',stop);
     function draw(now){
       // A decoded-image callback can run after the timestamp of the next
@@ -532,6 +636,12 @@
       }
       previous=now;
       const p=clamp((now-time)/duration);
+      if(run){
+        run.recovered=recovered;
+        run.hidden ||= document.hidden;
+        run.resized ||= innerWidth!==w||innerHeight!==h;
+        run.rows.push({p,t:performance.now()});
+      }
       if(p===1 || reduce.matches){
         if(outgoing && !reduce.matches) {
           // Keep the dark final frame until the destination is ready.
@@ -541,6 +651,7 @@
       }
       recoil(p);
       const frame=replay?.at(Math.floor(p*frames));
+      if(run)run.rows[run.rows.length-1].hit=!!frame;
       if(frame){
         c.save();c.resetTransform();
         c.clearRect(0,0,canvas.width,canvas.height);
@@ -755,6 +866,14 @@
     let start;
     try{start=JSON.parse(sessionStorage.getItem(key));sessionStorage.removeItem(key)}catch{}
     const vt=e.viewTransition;
+    if(start && typeof start==="object")delete start.run;
+    if(start?.test===true && Date.now()-start.at<=12000){
+      start.run={rows:[],state:start.state,size:'No flight samples'};
+      if(!vt){
+        start.run.note='Browser skipped the page transition.';
+        addEventListener('pageshow',()=>report(start.run),{once:true});
+      }
+    }
     if(!vt)return;
     vt.ready.catch(()=>{});
     if(!start||Date.now()-start.at>12000||reduce.matches||!Number.isFinite(start.x)||!Number.isFinite(start.y)){
@@ -766,6 +885,12 @@
     const root=document.documentElement;
     root.classList.add('coil-arrival');
     const stop=flight(start,false,vt.ready);
-    vt.finished.finally(()=>{stop?.();root.classList.remove('coil-arrival')});
+    vt.finished.finally(()=>{
+      stop?.();root.classList.remove('coil-arrival');
+      if(start.run){
+        if(!start.run.rows.length||start.run.rows.at(-1).p<.98)start.run.note='Transition ended early.';
+        requestAnimationFrame(()=>report(start.run));
+      }
+    });
   });
 })();
