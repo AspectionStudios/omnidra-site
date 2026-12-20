@@ -1,0 +1,43 @@
+/* The return link lives alongside the calendar's existing header controls. */
+#omni-coil{display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 206px;height:54px;margin:auto;isolation:isolate;text-decoration:none;color:#e6f5ff;font:15px Georgia,serif;letter-spacing:.025em;text-shadow:0 1px 4px #000;outline-offset:4px;border-radius:50%}
+#omni-coil:focus-visible{outline:2px solid #87dfff}
+#omni-coil svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:-1;transition:transform .55s ease,filter .55s}
+#omni-coil img{position:absolute;left:-4px;top:-3px;width:49px;transform:scaleX(-1) rotate(-9deg);transition:transform .55s}
+#omni-coil:hover svg,#omni-coil:focus-visible svg{transform:rotate(-4deg) scale(1.035);filter:drop-shadow(0 0 7px #60bbff8c)}
+#omni-coil:hover img,#omni-coil:focus-visible img{transform:translate(-5px,6px) scaleX(-1) rotate(8deg)}
+#omni-coil .pearl{transform-origin:115px 30px;animation:pearl 4s ease-in-out infinite alternate}
+@keyframes pearl{to{transform:rotate(-6deg);filter:drop-shadow(0 0 3px #5be4ff)}}
+@media(max-width:960px){
+ body .container>header:has(#omni-coil){flex-wrap:wrap;height:auto}
+ #omni-coil{order:5;flex-basis:186px;height:48px;font-size:14px}
+ body .container>header:has(#omni-coil)::after{content:"";order:4;flex-basis:100%;height:0;margin-block:-4px}
+}
+@media(prefers-reduced-motion:reduce){
+ #omni-coil .pearl{animation:none}
+ #omni-coil svg,#omni-coil img{transition:none}
+}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+#omni-flight{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647}
+.coil-arrival #omni-flight{view-transition-name:flight}
+.coil-arrival::view-transition-group(root),.coil-arrival::view-transition-group(flight){animation:none}
+.coil-arrival::view-transition-group(flight){z-index:2}
+.coil-arrival::view-transition-old(root),.coil-arrival::view-transition-new(flight){animation:none;mix-blend-mode:normal}
+.coil-arrival::view-transition-new(root){mix-blend-mode:normal;animation:open-gate 2.35s linear both}
+@keyframes open-gate{
+ 0%,32%{clip-path:circle(0% at 50% 50%)}
+ 48%{clip-path:circle(20% at 50% 50%)}
+ 68%{clip-path:circle(58% at 50% 50%)}
+ 82%,100%{clip-path:circle(73% at 50% 50%)}
+}
+#omni-coil{padding-left:10px;box-sizing:border-box}
+@media(max-width:960px){
+ #omni-coil img{width:43px}
+}
+@media(max-width:380px){
+ body .container>header:has(#omni-coil) .brand{font-size:14px;gap:3px}
+ body .container>header:has(#omni-coil) .brand small{display:none}
+ body .container>header:has(#omni-coil) #head11{gap:2px}
+ body .container>header:has(#omni-coil) #head11 button{padding-inline:5px}
+}
+html.calm185 #omni-coil .pearl{animation:none}
+html.calm185 #omni-coil :is(svg,img){transition:none}

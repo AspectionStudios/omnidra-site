@@ -254,3 +254,14 @@ test('security.txt is present, contactable, and not expired', () => {
   const exp = txt.match(/^Expires: (.+)$/m);
   assert.ok(exp && Date.parse(exp[1]) > Date.now(), 'security.txt expiry in the future');
 });
+
+test('Celestial Coil uses local artwork and respects motion settings', () => {
+  const coil = read('work/coil.js');
+  assert.match(html, /src="work\/coil\.js"/);
+  assert.match(html, /href="work\/coil\.css"/);
+  assert.match(coil, /prefers-reduced-motion/);
+  assert.match(coil, /motion185/);
+  assert.match(coil, /pagereveal/);
+  assert.match(read('work/coil.css'), /view-transition-name:flight/);
+  assert.match(read('work/long.svg'), /<svg /);
+});

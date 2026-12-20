@@ -20,7 +20,7 @@ sed -e "s#__BASE_URL__#${BASE_URL}#g" -e "s#__WASM_KB__#${WASM_KB}#g" web/index.
 sed -e "s#__BASE_URL__#${BASE_URL}#g" web/work.html > "$OUT/work.html"
 mkdir -p "$OUT/bay-calendar"
 cp ../bay-calendar/index.html "$OUT/bay-calendar/"
-mkdir -p "$OUT/work" && cp web/work/*.webp web/work/*.js web/work/*.mp4 "$OUT/work/"
+mkdir -p "$OUT/work" && cp web/work/*.webp web/work/*.js web/work/*.mp4 web/work/*.css web/work/*.svg "$OUT/work/"
 for f in robots.txt sitemap.xml; do sed -e "s#__BASE_URL__#${BASE_URL}#g" "web/$f" > "$OUT/$f"; done
 mkdir -p "$OUT/.well-known" && cp web/.well-known/security.txt "$OUT/.well-known/security.txt"
 echo "omnidraglobal.com" > "$OUT/CNAME"
