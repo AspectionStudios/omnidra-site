@@ -7,6 +7,9 @@
  <linearGradient id="bone" x2=".1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#bed5ed"/><stop offset="1" stop-color="#4c6890"/></linearGradient>
  <radialGradient id="iris"><stop stop-color="white"/><stop offset=".3" stop-color="#74ffff"/><stop offset="1" stop-color="#028aff"/></radialGradient>
  <path id="lock" d="M135 99C84 45 68 87 10 41Q30 76 75 86L48 87Q72 107 135 99Z"/>
+<linearGradient id="facet" x2=".3" y2="1"><stop stop-color="#11254f"/><stop offset=".39" stop-color="#79c2ff"/><stop offset=".55" stop-color="#f4fcff"/><stop offset=".8" stop-color="#4772a9"/><stop offset="1" stop-color="#132744"/></linearGradient>
+<radialGradient id="opal" cx=".32" cy=".23" r=".8"><stop stop-color="#ffffff"/><stop offset=".3" stop-color="#79faff"/><stop offset=".8" stop-color="#106ac7"/><stop offset="1" stop-color="#071632"/></radialGradient>
+<path id="scale" d="M0 0Q-7 2 -12 9Q-6 18 2 14L9 5Z" fill="url(#facet)" stroke="#244579" stroke-width=".9"/>
 </defs>
 <g stroke="#6da3dc" stroke-width="1.3" stroke-linejoin="round" fill="url(#ice)">
  <use href="#lock" transform="rotate(22 134 103)"/><use href="#lock" transform="rotate(-17 134 103)"/><use href="#lock" transform="rotate(-36 134 103)"/><use href="#lock" transform="rotate(-58 134 103)"/>
@@ -29,4 +32,26 @@
   <path stroke-width="2.2" d="M255 120C213 125 206 184 118 178S44 149 5 176M267 122C312 85 289 60 249 58S196 39 210 15"/>
   <path d="M269 122C312 133 346 45 235 28M243 125Q198 201 84 183L55 195M104 78L135 94M109 118L131 123M127 132L102 147M189 110L200 113 193 117M219 109L215 115M236 111L231 116"/>
  </g>
+<g stroke="none">
+ <path d="M33 33L59 58 97 65 117 80 97 69 62 65Z M64 18L98 39 115 43 150 72 108 47 91 43Z" fill="#f7ffff"/>
+ <path fill="url(#facet)" d="M96 89Q81 61 39 59L63 74 20 74 46 87 6 101Q61 111 96 89Z"/>
+ <path fill="#cbeeff" d="M29 98Q49 89 74 89L48 81 94 88Z"/>
+ <path fill="url(#facet)" d="M142 86Q119 85 106 67Q101 99 136 111L120 107 130 115 157 109Z"/>
+ <path fill="#0e2750" d="M149 103L115 82 132 103 112 97 131 110Z"/>
+ <path fill="url(#facet)" d="M153 142L185 150 159 171 186 158 159 187 200 158 252 155 204 152 175 139Z"/>
+ <path fill="#fff" d="M154 126L172 114 156 119 138 139Z M183 76L168 59 159 67Z M188 88L169 76 119 68 159 79Z"/>
+ <use href="#scale" transform="translate(119 120) rotate(-17) scale(.82)"/>
+ <use href="#scale" transform="translate(133 115) rotate(-17) scale(.85)"/>
+ <use href="#scale" transform="translate(147 109) rotate(-17) scale(.86)"/>
+ <use href="#scale" transform="translate(127 129) rotate(-17) scale(.7)"/>
+ <use href="#scale" transform="translate(141 123) rotate(-17) scale(.68)"/>
+ <path d="M206 103L219 107 207 113 198 108Z M224 108L234 106 226 113 217 114Z" fill="url(#facet)"/>
+ <path fill="#142747" d="M259 101Q267 95 279 100L280 111 276 117 279 102Z"/>
+ <path d="M163 69L178 50 177 65 195 60 182 80Z" fill="url(#facet)"/>
+ <path d="M158 62L172 43 170 63 163 72Z" fill="url(#opal)" stroke="#eafbff"/>
+ <path d="M155 87L193 95Q175 105 155 87" fill="url(#opal)"/>
+ <path d="M170 91L176 92 174 98Z" fill="#00245b"/>
+ <circle cx="168" cy="92" r="1.7" fill="white"/>
+</g>
+<path fill="none" stroke="#dafaff" stroke-width="1.2" d="M128 147Q81 171 39 159M123 141Q82 154 73 151M86 84Q42 64 20 79M149 159L113 187M189 155L141 193M176 116L190 107 209 118M181 113L189 110 201 117"/>
 </g></svg>

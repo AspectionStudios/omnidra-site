@@ -9,27 +9,104 @@
   const duration = 2350;
   const tau = 2*Math.PI;
 
-  // A fluted silver cross section, with offset rows of overlapping scales.
-  function plate() {
-    const tile = document.createElement('canvas');
-    tile.width=96;tile.height=144;
-    const g=tile.getContext('2d');
-    const silver=g.createLinearGradient(0,0,0,144);
-    ['#ecffff','#4988c5','#213b6e','#6599cd','#d3ebfb','#ffffff','#729add','#2a4471','#95b9de','#d8f6ff','#345388']
-      .forEach((color,i)=>silver.addColorStop(i/10,color));
-    g.fillStyle=silver;
-    g.beginPath();g.moveTo(96,0);g.lineTo(36,0);g.quadraticCurveTo(-26,72,36,144);g.lineTo(96,144);g.fill();
-    for(let j=0;j<8;j++){
-      const x=24+(j%2)*16,y=18*j;
-      g.beginPath();g.moveTo(x+38,y);g.quadraticCurveTo(x-6,y-4,x-12,y+9);
-      g.quadraticCurveTo(x+2,y+22,x+38,y+18);
-      g.fillStyle=silver;g.fill();g.strokeStyle='#16355799';g.lineWidth=1.7;g.stroke();
-      g.beginPath();g.moveTo(x-10,y+9);g.quadraticCurveTo(x+2,y+4,x+28,y+5);
-      g.strokeStyle='#eaffffbf';g.stroke();
+  // Bake curved, overlapping scale rows at different incident light angles.
+  // Each texel sits on a cylindrical neck with a smaller enamel dome on top.
+  function scales() {
+    const W=64,H=144,N=24;
+    const atlas=document.createElement('canvas');
+    atlas.width=W*N;atlas.height=H;
+    const ctx=atlas.getContext('2d'), pixels=ctx.createImageData(W*N,H);
+    for(let y=0;y<H;y++){
+      const ny=(y+.5)*2/H-1, nz=Math.sqrt(1-ny*ny);
+      const ring=Math.asin(ny)*3.45+5.5;
+      const row=Math.floor(ring), b=2*(ring-row)-1;
+      const rim=(1-nz)**3;
+      for(let x=0;x<W;x++){
+        const edge=4+12*(row%2)+16*b*b;
+        if(x<edge)continue;
+        const a=Math.min(1,(x-edge)/31);
+        const bevel=Math.exp(-a*17);
+        const tx=.34*(a-.7)-.59*bevel;
+        const ty=b*(.34+.45*bevel);
+        const len=Math.hypot(1,tx,ty);
+        const X=tx/len,Y=(ny+ty*nz)/len,Z=(nz-ty*ny)/len;
+        const groove=(1-.56*Math.abs(b)**7)*(1-.66*Math.exp(-a*52));
+        for(let k=0;k<N;k++){
+          const light=(k/(N-1)-.5)*1.7;
+          const diffuse=clamp(.73*Z+light*Y-.25*X);
+          const spec=clamp((Z+light*.57*Y-.19*X)/Math.sqrt(1+.325*light*light+.0361));
+          const shine=spec**30*123+spec**128*88+70*bevel;
+          const base=(22+148*diffuse+shine)*groove;
+          const i=(y*W*N+k*W+x)*4;
+          pixels.data[i]=base*.93+rim*102;
+          pixels.data[i+1]=base*1.06+14+rim*151;
+          pixels.data[i+2]=base+51+rim*210;
+          pixels.data[i+3]=255;
+        }
+      }
     }
-    return tile;
+    ctx.putImageData(pixels,0,0);
+    return (c,r,L,sun)=>{
+      const width=Math.max(r*.96,L*2.82);
+      const k=Math.round(clamp(.5+sun*.5)*(N-1));
+      c.drawImage(atlas,k*W,0,W,H,-width*.55,-r,width,2*r);
+    };
   }
 
+  // Sickle-shaped dorsal spines and a split, flexible tail fan.
+  function fin(c,r,j,p,bank){
+    const height=r*(1.44+.22*Math.cos(j*.68+p*14)+.16*bank);
+    const sweep=r*(1.4+.29*Math.sin(j*.32-p*18));
+    const metal=c.createLinearGradient(0,r*.7,-sweep*.33,height);
+    metal.addColorStop(0,'#112752');metal.addColorStop(.48,'#568bc9');
+    metal.addColorStop(.72,'#d9faff');metal.addColorStop(1,'#82bfff');
+    c.beginPath();c.moveTo(0,r*.72);
+    c.bezierCurveTo(-r*.28,r*1.19,-r*.79,height,-sweep,height);
+    c.quadraticCurveTo(-r*.72,r*1.1,-r*.67,r*.65);
+    c.fillStyle=metal;c.fill();
+    c.beginPath();c.moveTo(-r*.31,r*.85);c.quadraticCurveTo(-r*.64,height*.94,-sweep,height);
+    c.lineWidth=.8;c.strokeStyle='#b9f1ff';c.stroke();
+  }
+  function fan(c,unit,p){
+    c.scale(unit/38,unit/38);
+    const metal=c.createLinearGradient(2,0,-148,0);
+    for(const [k,col] of [[0,'#142d51'],[.3,'#77bbfb'],[.56,'#f5ffff'],[.78,'#75a0df'],[1,'#172d61']]) metal.addColorStop(k,col);
+    for(let k=-4;k<=4;k++){
+      const x=-156+17*Math.abs(k),y=13*k+22*Math.sin(25*p+k*.45);
+      c.beginPath();c.moveTo(5,-3);
+      c.bezierCurveTo(-44,-9+k*6,x*.6,y-24,x,y);
+      c.bezierCurveTo(x*.69,y-9,-48,10+k*6,5,4);
+      c.fillStyle=metal;c.fill();c.lineWidth=.8;c.strokeStyle='#baf4ff';c.stroke();
+    }
+  }
+  function face(c,r,unit,p,bank){
+    const z=Math.max(unit*.008,r/55);
+    c.scale(z,-z);
+    // Long cheek filaments lag the skull while it banks.
+    for(let side of [-1,1]){
+      for(let i=0;i<6;i++){
+        const y=side*(48+6*i),sway=22*Math.sin(27*p+.49*i+side);
+        c.beginPath();c.moveTo(34,y*.47);
+        c.bezierCurveTo(-45,y+sway,-78-i*12,y*.42-sway,-105-i*16,y+sway);
+        c.quadraticCurveTo(-69,y*.34,34,y*.38);
+        c.fillStyle=i%2?'#89c7ff9c':'#3361b6c9';c.fill();
+        c.strokeStyle='#b1dcff9c';c.lineWidth=.9;c.stroke();
+      }
+    }
+    c.rotate(.068*Math.sin(23*p));
+    c.transform(1,bank*.08,0,1-.14*bank*bank,0,0);
+    c.drawImage(head,-128,-116,320,220);
+    const light=c.createRadialGradient(45,-22,0,45,-22,18);
+    light.addColorStop(0,'#ebffff');light.addColorStop(.24,'#5effff9c');light.addColorStop(1,'#187bff00');
+    c.fillStyle=light;c.fillRect(27,-40,36,36);
+    for(let side of [-1,1]){
+      const wave=28*Math.sin(p*30+side);
+      c.beginPath();c.moveTo(132,2);
+      c.bezierCurveTo(77,side*60,55,side*119+wave,-42,side*91);
+      c.quadraticCurveTo(-105,side*74-wave,-208,side*102+wave);
+      c.strokeStyle='#dcfbff';c.lineWidth=1.8;c.stroke();
+    }
+  }
   function flight(start, outgoing=false) {
     const canvas=document.createElement('canvas');
     canvas.id='omni-flight';canvas.setAttribute('aria-hidden','true');
@@ -39,7 +116,7 @@
     canvas.width=w*dpr;canvas.height=h*dpr;
     c.scale(dpr,dpr);
     document.documentElement.append(canvas);
-    const tile=plate(),unit=Math.min(43,Math.min(w,h)*.047);
+    const paintScales=scales(),unit=Math.min(43,Math.min(w,h)*.047);
     // Cubic spine in viewport coordinates. The last bend opens into a whip.
     const nodes=[
       [start.x,start.y],[start.x-.19,start.y-.035],[.035,.17],[.061,.53],
@@ -73,46 +150,43 @@
         c.fillStyle='rgba(6,7,10,'+smooth((p-.46)/.42)+')';c.fillRect(0,0,w,h);
       }
       const length=.68-.2*smooth((p-.55)/.39);
-      const count=156;
+      const count=140;
       const spine=[];
       for(let i=-1;i<=count;i++){
         const u=i/count,v=s-u*length;
         if(v<0) break;
         const [x,y]=point(v);
-        const depth=.9+.24*Math.sin(10*v-.46)+.17*smooth((v-.69)/.16);
-        const size=unit*depth*(.08+.92*(1-u)**.72)*(.15+.85*smooth(v/.134));
-        spine.push({x,y,size});
+        // Perspective projection of a depth wave running down the spine.
+        const z=.19*Math.sin(11*v-.67)+.14*smooth((v-.68)/.18);
+        const depth=1/(1-z);
+        const size=unit*depth*(.075+.925*(1-u)**.71)*(.14+.86*smooth(v/.13));
+        const bank=Math.sin(15*v-5*p);
+        spine.push({x:x+(x-w/2)*z*.18,y:y+(y-h/2)*z*.18,size,bank});
       }
-      for(let j=spine.length-1;j>0;j--){
-        const {x,y,size:r}=spine[j],next=spine[j-1];
-        const dx=next.x-x,dy=next.y-y,L=Math.hypot(dx,dy);
-        c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
-        // Dorsal edge faces out along the counterclockwise arc.
-        if(j%3===0){
-          const f=r*(1.49+.16*Math.sin(j*.4+p*10));
-          c.beginPath();c.moveTo(0,r*.76);c.quadraticCurveTo(-r*.77,f,-r*1.64,f);
-          c.quadraticCurveTo(-r*.78,r*.95,-r*.59,r*.73);
-          const fin=c.createLinearGradient(0,r*.76,0,f);
-          fin.addColorStop(0,'#28529c');fin.addColorStop(1,'#cafaff');c.fillStyle=fin;c.fill();
-          c.strokeStyle='#a6daff';c.lineWidth=.85;c.stroke();
-        }
-        const width=Math.max(r*1.18,L*2.65);
-        c.drawImage(tile,-width*.49,-r,width,2*r);
-        if(j===count+1){
-          const f=unit*.027;
-          c.scale(f,f);
-          for(let k=-2;k<=2;k++){
-            const tip=k*17+12*Math.sin(24*p);
-            c.beginPath();c.moveTo(6,0);c.quadraticCurveTo(-40,tip*.8-14,-125+22*Math.abs(k),tip);
-            c.quadraticCurveTo(-48,tip*.5+13,3,3);
-            c.fillStyle=k%2?'#69a9ed':'#cbeeff';c.fill();
+      // Cast a soft shadow across the page below the dragon.
+      c.save();
+      c.lineCap='round';c.lineJoin='round';
+      for(let layer=1;layer<=3;layer++){
+        c.strokeStyle='rgba(0,6,20,.12)';
+        for(let j=1;j<spine.length;j+=8){
+          c.beginPath();
+          for(let i=j;i<Math.min(j+9,spine.length);i++){
+            const m=spine[i];c.lineTo(m.x,m.y+unit*.48);
           }
+          c.lineWidth=spine[j].size*(1.5+layer*.42);c.stroke();
         }
-        if(j===1&&head.naturalWidth){
-          const z=Math.max(unit*.008,r/55);
-          c.scale(z,-z);
-          c.drawImage(head,-128,-116,320,220);
-        }
+      }
+      c.restore();
+      for(let j=spine.length-1;j>0;j--){
+        const {x,y,size:r,bank}=spine[j],next=spine[j-1];
+        const dx=next.x-x,dy=next.y-y,L=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+        if(r<.01)continue;
+        c.save();c.translate(x,y);c.rotate(angle);
+        if(j%3===0)fin(c,r,j,p,bank);
+        const sun=.64*Math.cos(angle+.36)+.36*bank;
+        paintScales(c,r,L,sun);
+        if(j===count+1)fan(c,unit,p);
+        if(j===1&&head.naturalWidth)face(c,r,unit,p,bank);
         c.restore();
       }
       c.globalCompositeOperation='lighter';
@@ -140,7 +214,7 @@
   }
 
   if(link){
-    head.src='/work/long.svg';
+    head.src='/work/long.svg?v=2';
     let leaving=false;
     addEventListener('pageshow',()=>{leaving=false;link.style.removeProperty('opacity')});
     addEventListener('pageswap',e=>{
@@ -184,7 +258,7 @@
     if(!start||Date.now()-start.at>12000||reduce.matches||!Number.isFinite(start.x)||!Number.isFinite(start.y)){
       vt.skipTransition();return;
     }
-    head.src='/work/long.svg';
+    head.src='/work/long.svg?v=2';
     const root=document.documentElement;
     root.classList.add('coil-arrival');
     const stop=flight(start);
