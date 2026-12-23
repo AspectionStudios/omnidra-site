@@ -1,0 +1,14 @@
+body{min-height:100svh;background:radial-gradient(ellipse at 85% 15%,#102342 0,transparent 54%)}
+main.wrap{padding-top:clamp(52px,9vh,108px)}
+h1{font-size:clamp(32px,8.2vw,90px);line-height:1.12}
+.intro{max-width:54ch;color:#b9c3d4;font-size:clamp(17px,2vw,21px);margin:0 0 38px}
+main section{padding:26px 0;border-top:1px solid var(--line)}
+.label{margin-bottom:12px}
+.mail{display:block;width:fit-content;max-width:100%;font-size:clamp(16px,4.7vw,26px)}
+.mail+.mail{margin-top:14px}
+.footer{margin-top:36px}
+@media(max-width:510px){
+  .nav-links{gap:13px;font-size:12px}
+  .brand span{display:none}
+  .label,.eyebrow{font-size:11px}
+}

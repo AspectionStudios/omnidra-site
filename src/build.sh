@@ -18,6 +18,8 @@ cp web/styles.css web/script.js web/favicon.svg "$OUT/"
 for f in web/og.jpg web/favicon-32.png web/apple-touch-icon.png web/aspection-hero.webp web/as-grotesk.woff2 web/as-inter.woff2; do [ -f "$f" ] && cp "$f" "$OUT/"; done
 sed -e "s#__BASE_URL__#${BASE_URL}#g" -e "s#__WASM_KB__#${WASM_KB}#g" web/index.html > "$OUT/index.html"
 sed -e "s#__BASE_URL__#${BASE_URL}#g" web/work.html > "$OUT/work.html"
+mkdir -p "$OUT/contact"
+cp ../contact/index.html ../contact/contact.css "$OUT/contact/"
 mkdir -p "$OUT/bay-calendar"
 cp ../bay-calendar/index.html "$OUT/bay-calendar/"
 mkdir -p "$OUT/work" && cp web/work/*.webp web/work/*.js web/work/*.mp4 web/work/*.css web/work/*.svg "$OUT/work/"
